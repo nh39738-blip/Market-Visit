@@ -94,7 +94,7 @@ select,input[type=search],input[type=number],textarea{width:100%;min-height:46px
 </div></section>
 <section class="sheet" id="login" hidden><div class="top"><h2>Market Visit — Login</h2></div><div class="wrap">
   <div id="apiBox" hidden><h3 class="sec">Connection</h3><p class="small">Open the link your manager shared (it contains the connection). Or paste the Google Apps Script web app URL:</p><input type="search" id="apiIn" placeholder="https://script.google.com/macros/s/…/exec"></div>
-  <h3 class="sec">Your name</h3><select id="uSel"></select>
+  <h3 class="sec">Login name</h3><input type="text" id="uSel" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Your own login name" style="width:100%;min-height:46px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px 12px;font-size:16px">
   <h3 class="sec">Password</h3><input type="password" id="pwIn" autocomplete="current-password" style="width:100%;min-height:46px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px 12px;font-size:16px">
   <button class="btn pri" id="loginBtn" style="width:100%;margin-top:14px">Log in</button>
   <p class="small" id="loginMsg"></p>
@@ -182,13 +182,15 @@ const distM = (a, b) => { const R = 6371000, t = Math.PI / 180, x = Math.sin((b.
 async function showLogin(msg) {
   ['prof', 'form', 'menu'].forEach(id => $(id).hidden = true);
   $('login').hidden = false; $('loginMsg').textContent = msg || ''; $('apiBox').hidden = !!API();
-  if (API()) { try { const u = await api({ action: 'users' }); $('uSel').innerHTML = u.users.map(x => '<option>' + esc(x) + '</option>').join(''); const last = LS.get('lastUser'); if (last && u.users.includes(last)) $('uSel').value = last; } catch (e) { $('loginMsg').textContent = 'Cannot reach the Google Sheet: ' + e.message; } }
+  const last = LS.get('lastUser'); if (last && !$('uSel').value) $('uSel').value = last;
 }
 $('apiIn').onchange = () => { const v = $('apiIn').value.trim(); if (/^https:\/\/script\.google(usercontent)?\.com\//.test(v)) { LS.set('api', v); showLogin(); } else $('loginMsg').textContent = 'That is not an Apps Script web app URL'; };
+$('pwIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn').click(); });
 $('loginBtn').onclick = async () => {
   if (!API()) { $('loginMsg').textContent = 'Connection missing — open the shared link'; return; }
+  if (!$('uSel').value.trim() || !$('pwIn').value) { $('loginMsg').textContent = 'Type your login name and password'; return; }
   $('loginBtn').disabled = true; $('loginMsg').textContent = 'Checking…';
-  try { const r = await api({ action: 'login', user: $('uSel').value, password: $('pwIn').value }); ME = { token: r.token, user: r.user, role: r.role, exp: r.exp }; LS.set('me', ME); LS.set('lastUser', r.user); $('pwIn').value = ''; $('login').hidden = true; await loadData(); }
+  try { const r = await api({ action: 'login', user: $('uSel').value.trim(), password: $('pwIn').value }); ME = { token: r.token, user: r.user, role: r.role, dss: r.dss, exp: r.exp }; LS.set('me', ME); LS.set('lastUser', r.user); $('pwIn').value = ''; $('login').hidden = true; await loadData(); }
   catch (e) { $('loginMsg').textContent = '✖ ' + e.message; }
   $('loginBtn').disabled = false;
 };
@@ -203,7 +205,7 @@ async function loadData() {
   sub(); fillDso(); render(); flushQueue();
 }
 async function loadMyNotes() { try { const r = await api({ action: 'myNotes', token: ME.token, since: today() }); NOTES = {}; r.notes.forEach(n => NOTES[n.id] = n); } catch (e) {} (LS.get('queue') || []).forEach(q => NOTES[q.note.id] = Object.assign({ verdict: '⏳ waiting for internet' }, q.note)); }
-function sub() { $('sub').textContent = META ? (ME ? ME.user + ' · ' : '') + 'data ' + fd(META.date) + ' · day ' + META.passed + '/' + META.days + (META.liveDate ? ' · today = ' + fd(META.liveDate) : '') : (ME ? ME.user + ' · ' : '') + 'No data in the Google Sheet yet — send it from the laptop dashboard'; }
+function sub() { $('sub').textContent = META ? (ME ? (ME.role === 'admin' ? 'All DSOs' : ME.dss) + ' · ' : '') + 'data ' + fd(META.date) + ' · day ' + META.passed + '/' + META.days + (META.liveDate ? ' · today = ' + fd(META.liveDate) : '') : (ME ? (ME.role === 'admin' ? 'All DSOs' : ME.dss) + ' · ' : '') + 'No data in the Google Sheet yet — send it from the laptop dashboard'; }
 function fillDso() {
   const s = $('dso'), keep = s.value || LS.get('dso') || '';
   const ds = META ? META.dsos.slice().sort((a, b) => a.dso < b.dso ? -1 : 1) : [];
@@ -333,7 +335,7 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => { const s = e.target.closest('[data-sel]'); if (!s) return; const a = (AG[$('dso').value] || []).find(x => x.w === s.dataset.sel); if (s.checked) { if (Object.keys(sel).length >= 10) { s.checked = false; toast('Max 10 shops per route'); return; } sel[a.w] = a.loc; } else delete sel[a.w]; updRoute(); });
 $('dso').onchange = () => { LS.set('dso', $('dso').value); sel = {}; render(); };
 $('q').oninput = () => render();
-$('menuBtn').onclick = () => { $('acct').innerHTML = ME ? 'Logged in as <b>' + esc(ME.user) + '</b>' + (ME.role === 'admin' ? ' (all DSOs)' : ' (own DSOs only)') + '<br>Data: ' + (META ? fd(META.date) : '–') : ''; const q = LS.get('queue') || []; $('qInfo').textContent = q.length ? '⏳ ' + q.length + ' note(s) waiting for internet' : ''; $('menu').hidden = false; };
+$('menuBtn').onclick = () => { $('acct').innerHTML = ME ? 'Logged in as <b>' + esc(ME.user) + '</b>' + (ME.role === 'admin' ? ' (all DSOs)' : ' · ' + esc(ME.dss) + ' (own DSOs only)') + '<br>Data: ' + (META ? fd(META.date) : '–') : ''; const q = LS.get('queue') || []; $('qInfo').textContent = q.length ? '⏳ ' + q.length + ' note(s) waiting for internet' : ''; $('menu').hidden = false; };
 $('reload').onclick = () => { $('menu').hidden = true; loadData(); };
 ME = LS.get('me');
 if (!API() || !ME || ME.exp < Date.now()) showLogin(); else { const c = LS.get('data'); if (c) { setData(c); sub(); fillDso(); render(); } loadData(); }
