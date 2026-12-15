@@ -59,7 +59,27 @@ select,input[type=search],input[type=number],textarea{width:100%;min-height:46px
 .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
 .btn:focus-visible,select:focus-visible,input:focus-visible,.seg button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 </style>
+<style>
+#sum{margin-top:14px}
+.sm{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
+.sm h2{font-size:15px;font-weight:700;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.sm h2 small{font-weight:400;color:var(--mut);font-size:12px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.tile{border:1px solid transparent;border-radius:12px;padding:8px 4px;text-align:center;cursor:pointer;font:inherit}
+.tile span{display:block;font-size:12px;font-weight:600}
+.tile strong{display:block;font-size:24px;line-height:1.2}
+.tile em{display:block;font-style:normal;font-size:12px;color:var(--mut)}
+.tile.on{border-color:var(--ink)}
+.t-good{background:color-mix(in srgb,var(--good) 14%,transparent);color:var(--good)}
+.t-blue{background:color-mix(in srgb,#2f7fd6 14%,transparent);color:light-dark(#1f5fa8,#8cc0f5)}
+.t-warn{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.fall{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:8px;border:1px solid transparent;border-radius:12px;padding:10px 12px;background:color-mix(in srgb,var(--bad) 13%,transparent);color:var(--bad);font-weight:700;cursor:pointer}
+.fall.on{border-color:var(--ink)}
+.lh{margin-bottom:2px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700}
+.lh button{white-space:nowrap;flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 12px;font-weight:600;cursor:pointer}
+</style>
 <main class="wrap">
+  <div id="sum"></div>
   <div id="note" class="empty" hidden></div>
   <div class="list" id="list"></div>
 </main>
@@ -212,9 +232,34 @@ function fillDso() {
   s.innerHTML = '<option value="">— Select DSO —</option>' + ds.map(d => '<option value="' + esc(d.ra) + '">' + esc(d.dso) + ' (' + (AG[d.ra] || []).length + ')</option>').join('');
   if (ds.some(d => d.ra === keep)) s.value = keep; else if (ds.length === 1) s.value = ds[0].ra;
 }
+const BL = { b100: ['100%+', a => a.p >= 1], b90: ['90–99%', a => a.p >= .9 && a.p < 1], b80: ['80–89%', a => a.p >= .8 && a.p < .9], drop: ['Fell below 100% since yesterday', a => a.y != null && a.y >= 1 && a.p < 1] };
+const yB = (a, lo, hi) => a.y != null && a.y >= lo && a.y < hi;
+function scopeAg() { const ra = $('dso').value; return (ra ? (AG[ra] || []) : Object.values(AG).flat()).filter(a => a.t > 0 && a.p != null); }
+function renderSum() {
+  const S = $('sum'); if (!META || !ME) { S.innerHTML = ''; return; }
+  const A = scopeAg(), ra = $('dso').value, d = ra && META.dsos.find(x => x.ra === ra);
+  const hasY = A.some(a => a.y != null);
+  const t = (k, cls, lo, hi) => { const n = A.filter(BL[k][1]).length, ny = A.filter(a => yB(a, lo, hi)).length, df = n - ny;
+    return '<button class="tile ' + cls + (mode === k ? ' on' : '') + '" data-band="' + k + '"><span>' + BL[k][0] + '</span><strong>' + n + '</strong><em>' + (hasY ? (df === 0 ? 'same as yday' : (df > 0 ? '▲ ' : '▼ ') + Math.abs(df) + ' vs yday') : '&nbsp;') + '</em></button>'; };
+  const dr = A.filter(BL.drop[1]).length;
+  S.innerHTML = '<div class="sm"><h2>' + (d ? esc(d.dso) : ME.role === 'admin' ? 'All DSOs' : 'All my DSOs') + ' <small>' + A.length + ' agents · MTD% on ' + fd(META.date) + '</small></h2><div class="tiles">' + t('b100', 't-good', 1, 9e9) + t('b90', 't-blue', .9, 1) + t('b80', 't-warn', .8, .9) + '</div>' +
+    (hasY ? '<button class="fall' + (mode === 'drop' ? ' on' : '') + '" data-band="drop"><span>▼ Fell below 100% since yesterday</span><span>' + dr + ' ›</span></button>' : '') + '</div>';
+}
+function renderBand() {
+  const L = $('list'), q = $('q').value.trim().toLowerCase(), ra = $('dso').value;
+  $('note').hidden = true;
+  let A = scopeAg().filter(BL[mode][1]).filter(a => !q || (a.w + ' ' + a.s + ' ' + a.ad).toLowerCase().includes(q));
+  A = mode === 'drop' ? A.sort((a, b) => b.y - a.y) : A.sort((a, b) => mode === 'b100' ? b.p - a.p : b.p - a.p);
+  const dn = r => { const x = META.dsos.find(d => d.ra === r); return x ? x.dso : ''; };
+  L.innerHTML = '<div class="lh"><span>' + BL[mode][0] + ' · ' + A.length + '</span><button data-band="close">✕ Close</button></div>' + (A.length ? A.map(a => '<div class="ag">' + (a.loc ? '<input type="checkbox" aria-label="Add to route" data-sel="' + esc(a.w) + '"' + (sel[a.w] ? ' checked' : '') + '>' : '<span class="small">–</span>') +
+    '<button class="open" data-open="' + esc(a.w) + '"><b>' + esc(a.s) + '</b><small>' + esc(a.w) + (ra ? '' : ' · DSO ' + esc(dn(a.ra))) + ' · ' + esc(a.ad) + '</small><small>MTD ৳ ' + bdt(a.m) + ' · LMTD ' + (a.l == null ? '–' : '৳ ' + bdt(a.l)) + ' ' + gTxt(a.g) + '</small><small>Needed today for 100% ৳ ' + n0(a.n100) + (mode === 'drop' ? ' · yesterday ' + pct(a.y) : '') + '</small></button>' + pill(a.p) + '</div>').join('') : '<div class="empty">None</div>');
+  updRoute();
+}
 async function render() {
   const ra = $('dso').value, q = $('q').value.trim().toLowerCase(), L = $('list'), N = $('note');
   $('route').hidden = true;
+  renderSum();
+  if (BL[mode]) return renderBand();
   if (mode === 'notes') return renderNotes();
   if (!META) { L.innerHTML = ''; N.hidden = false; N.textContent = ME ? 'No data yet.' : ''; return; }
   if (!ra) { L.innerHTML = ''; N.hidden = false; N.textContent = 'Select the DSO whose route you are visiting.'; return; }
@@ -330,9 +375,10 @@ function renderNotes() {
 document.addEventListener('click', e => {
   const o = e.target.closest('[data-open]'); if (o) { profile(o.dataset.open); return; }
   const c = e.target.closest('[data-close]'); if (c) { $(c.dataset.close).hidden = true; if (c.dataset.close === 'form' && gpsWatch != null) { navigator.geolocation.clearWatch(gpsWatch); gpsWatch = null; } return; }
+  const bb = e.target.closest('[data-band]'); if (bb) { const k = bb.dataset.band; mode = k === 'close' || mode === k ? 'top' : k; document.querySelectorAll('#mode button').forEach(b => b.classList.toggle('on', b.dataset.m === mode)); render(); if (BL[mode]) $('list').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   const m = e.target.closest('#mode button'); if (m) { mode = m.dataset.m; document.querySelectorAll('#mode button').forEach(b => b.classList.toggle('on', b === m)); render(); }
 });
-document.addEventListener('change', e => { const s = e.target.closest('[data-sel]'); if (!s) return; const a = (AG[$('dso').value] || []).find(x => x.w === s.dataset.sel); if (s.checked) { if (Object.keys(sel).length >= 10) { s.checked = false; toast('Max 10 shops per route'); return; } sel[a.w] = a.loc; } else delete sel[a.w]; updRoute(); });
+document.addEventListener('change', e => { const s = e.target.closest('[data-sel]'); if (!s) return; const a = Object.values(AG).flat().find(x => x.w === s.dataset.sel); if (s.checked) { if (Object.keys(sel).length >= 10) { s.checked = false; toast('Max 10 shops per route'); return; } sel[a.w] = a.loc; } else delete sel[a.w]; updRoute(); });
 $('dso').onchange = () => { LS.set('dso', $('dso').value); sel = {}; render(); };
 $('q').oninput = () => render();
 $('menuBtn').onclick = () => { $('acct').innerHTML = ME ? 'Logged in as <b>' + esc(ME.user) + '</b>' + (ME.role === 'admin' ? ' (all DSOs)' : ' · ' + esc(ME.dss) + ' (own DSOs only)') + '<br>Data: ' + (META ? fd(META.date) : '–') : ''; const q = LS.get('queue') || []; $('qInfo').textContent = q.length ? '⏳ ' + q.length + ' note(s) waiting for internet' : ''; $('menu').hidden = false; };
