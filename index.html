@@ -147,6 +147,8 @@ select,input[type=search],input[type=number],textarea{width:100%;min-height:46px
 
 <script>// Visit-note questions — shared by the laptop dashboard and the phone page, so the Excel columns always match.
 var NOTE_Q = [
+  { k: 'open', h: 'Shop open?', type: 'one', opts: ['Yes', 'No'], req: true },
+  { k: 'closedRemarks', h: 'Remarks (why closed?)', type: 'text', showIf: ['open', 'No'], ph: 'e.g. Owner is out of station · Shop closed for a couple of days · Closed for prayer / lunch · Shop shifted' },
   { k: 'trade', h: 'Trade letter available?', type: 'one', opts: ['Yes', 'No'] },
   { k: 'campaign', h: 'Aware of current campaign?', type: 'one', opts: ['Yes', 'No', 'Partly'] },
   { k: 'footfall', h: 'Peak customer time', type: 'multi', opts: ['Morning', 'Noon', 'Afternoon', 'Evening', 'Night'] },
@@ -158,7 +160,6 @@ var NOTE_Q = [
   { k: 'pressureOn', h: 'Pressure on which parameter', type: 'multi', opts: ['Transaction', 'PayBill', 'Registration', 'Savings', 'A2M', 'B2B'], other: true, showIf: ['pressure', 'Yes'] },
   { k: 'elec', h: 'Takes electricity bills?', type: 'one', opts: ['Yes', 'No'] },
   { k: 'elecCount', h: 'Electricity bills per month (count)', type: 'num', showIf: ['elec', 'Yes'] },
-  { k: 'elecAmount', h: 'Electricity bills per month (Tk)', type: 'num', showIf: ['elec', 'Yes'] },
   { k: 'elecProb', h: 'Electricity bill problems', type: 'multi', opts: ['Bill returned', 'Bill failed', 'Cannot see returned bill', 'No problem'], other: true, showIf: ['elec', 'Yes'] },
   { k: 'prefTime', h: 'Preferred service time', type: 'multi', opts: ['Morning', 'Noon', 'Afternoon', 'Evening'] },
   { k: 'svcFreq', h: 'Service needed per day', type: 'one', opts: ['1', '2', '3', '4+'] },
@@ -166,8 +167,11 @@ var NOTE_Q = [
   { k: 'rocket', h: 'Rocket monthly transaction (Tk)', type: 'num' },
   { k: 'upay', h: 'Upay monthly transaction (Tk)', type: 'num' },
   { k: 'otherMfs', h: 'Other MFS monthly transaction (Tk)', type: 'num' },
-  { k: 'remarks', h: 'Remarks', type: 'text' }
+  { k: 'remarks', h: 'Remarks', type: 'text' },
+  { k: 'qr', h: 'Bangla QR available?', type: 'one', opts: ['Yes', 'No'] }
 ];
+// a question is asked only when its condition holds; with the shop closed only the closed remarks are asked
+function noteAsk(q, v) { if (q.k !== 'open' && q.k !== 'closedRemarks' && v.open === 'No') return false; return !q.showIf || v[q.showIf[0]] === q.showIf[1]; }
 var NOTE_META = [['id', 'Note ID'], ['date', 'Date'], ['time', 'Time'], ['by', 'By'], ['wallet', 'Agent Wallet'], ['shop', 'Shop'], ['dso', 'DSO'], ['dss', 'DSS'], ['lat', 'Latitude'], ['lng', 'Longitude'], ['gpsLat', 'GPS Lat'], ['gpsLng', 'GPS Lng'], ['gpsAcc', 'GPS accuracy (m)'], ['dist', 'Distance (m)'], ['verdict', 'Verdict']];
 // older notes were saved with Bangla labels/answers: map them to English so nothing is lost
 var NOTE_OLD_H = { 'ট্রেড লেটার আছে?': 'trade', 'বর্তমান ক্যাম্পেইন জানে?': 'campaign', 'কাস্টমার বেশি আসে কখন?': 'footfall', 'সার্ভিস ঠিকমতো পাচ্ছে?': 'service', 'সার্ভিস নিয়ে ফিডব্যাক': 'feedback', 'Registration-এর কাস্টমার আসে?': 'regCust', 'বিল দিতে কাস্টমার আসে?': 'billCust', 'কোনো প্যারামিটার নিয়ে প্রেসার দেওয়া হচ্ছে?': 'pressure', 'কোন প্যারামিটার নিয়ে প্রেসার': 'pressureOn', 'বিদ্যুৎ বিল দেয়?': 'elec', 'মাসে কয়টা বিদ্যুৎ বিল আসে': 'elecCount', 'মাসে বিদ্যুৎ বিল কত টাকা': 'elecAmount', 'বিদ্যুৎ বিল দিতে সমস্যা': 'elecProb', 'কোন সময়ে সার্ভিস পেলে ভালো': 'prefTime', 'দিনে কয়বার সার্ভিস দরকার': 'svcFreq', 'Nagad মাসিক লেনদেন (৳)': 'nagad', 'Rocket মাসিক লেনদেন (৳)': 'rocket', 'Upay মাসিক লেনদেন (৳)': 'upay', 'অন্যান্য MFS মাসিক লেনদেন (৳)': 'otherMfs', 'অন্যান্য মন্তব্য': 'remarks', 'তারিখ': 'date', 'সময়': 'time' };
@@ -213,13 +217,13 @@ const FEAT = { stale: 'admin', lastVisit: 'admin', coverage: 'admin', done: 'adm
 const on = f => !!ME && (ME.role === 'admin' || (FEAT[f] === 'all' && ME.role === 'dss'));
 let DONE = {}, nCov = '', nSus = '';
 const dDiff = (a, b) => Math.round((new Date(a + 'T00:00:00Z') - new Date(b + 'T00:00:00Z')) / 864e5);
-function lastVisitMap() { const m = {}; Object.values(NOTES).forEach(n => { if (n.wallet && (!m[n.wallet] || n.date > m[n.wallet])) m[n.wallet] = n.date; }); return m; }
+function lastVisitMap() { const m = {}; Object.values(NOTES).forEach(n => { if (n.wallet && (!m[n.wallet] || (n.date + n.time) > (m[n.wallet].date + m[n.wallet].time))) m[n.wallet] = n; }); return m; }
 let LVM = {};
 function lvLine(a) {
   if (!on('lastVisit')) return '';
-  const d = LVM[a.w]; if (!d) return '<small class="lv lv-r">📅 No visit in 30 days</small>';
+  const v = LVM[a.w], d = v && v.date, cl = v && v.open === 'No' ? ' · was closed' : ''; if (!d) return '<small class="lv lv-r">📅 No visit in 30 days</small>';
   const k = dDiff(today(), d), c = k <= 7 ? 'lv-g' : 'lv-y';
-  return '<small class="lv ' + c + '">📅 ' + (k <= 0 ? 'Visited today' : k === 1 ? 'Visited yesterday' : 'Last visit ' + k + ' days ago') + '</small>';
+  return '<small class="lv ' + c + '">📅 ' + (k <= 0 ? 'Visited today' : k === 1 ? 'Visited yesterday' : 'Last visit ' + k + ' days ago') + cl + '</small>';
 }
 const LS = { get(k) { try { return JSON.parse(localStorage.getItem('fv.' + k) || 'null'); } catch (e) { return null; } }, set(k, v) { try { if (v == null) localStorage.removeItem('fv.' + k); else localStorage.setItem('fv.' + k, JSON.stringify(v)); } catch (e) {} } };
 // connection: the shared link carries the Apps Script URL after "#api="
@@ -331,6 +335,15 @@ function updRoute() {
   $('rc').textContent = pts.length; r.hidden = !pts.length;
   if (pts.length) { const last = pts[pts.length - 1], mid = pts.slice(0, -1).map(p => p.lat + ',' + p.lng).join('|'); r.href = 'https://www.google.com/maps/dir/?api=1&destination=' + last.lat + ',' + last.lng + (mid ? '&waypoints=' + encodeURIComponent(mid) : '') + '&travelmode=driving'; r.target = '_blank'; r.rel = 'noopener'; }
 }
+function lbTile(a) {
+  const b = a.lb; if (!b) return '';
+  const k = b.d ? dDiff(META.date, b.d) : null, ap = b.approx;
+  const main = ap ? 'between ' + fd(ap[0]) + '–' + fd(ap[1]) : b.d ? fd(b.d) : 'None since ' + fd(b.since);
+  const age = ap ? 'DTR for those days not loaded yet' : b.d ? (k <= 0 ? 'same day as data (' + fd(META.date) + ')' : k + (k === 1 ? ' day' : ' days') + ' before ' + fd(META.date)) : '';
+  const cls = !b.d && !ap ? 'p-bad' : ap ? '' : k > 15 ? 'p-bad' : k > 7 ? 'p-warn' : 'p-good';
+  const sub = [b.r ? 'Receive ' + fd(b.r[0]) + ' ৳ ' + bdt(b.r[1]) : '', b.s ? 'Send ' + fd(b.s[0]) + ' ৳ ' + bdt(b.s[1]) : ''].filter(Boolean).join(' · ');
+  return K('Last B2B', '<span class="pill ' + cls + '">' + main + '</span>', age + (sub ? '<br>' + sub : ''));
+}
 function profile(w) {
   const a = Object.values(AG).flat().find(x => x.w === w); if (!a) return; cur = a;
   $('pTitle').textContent = a.s;
@@ -345,7 +358,7 @@ function profile(w) {
     K("Today's Target", '৳ ' + n0(a.tt), META.liveDate ? 'today so far ৳ ' + n0(a.td) : '') + K('Needed today', '90%: ৳ ' + n0(a.n90), '100%: ৳ ' + n0(a.n100)) + K('100%+ streak', (a.st || 0) + ' days', a.ss ? fd(a.ss) + ' onward' : '') + K('Monthly target', '৳ ' + bdt(a.t), '') + '</div>' +
     '<h3 class="sec">PayBill · Electricity bill · Registration · Savings · A2M</h3><div class="grid">' + K('PayBill (MTD)', n0(a.pb), 'last day ' + n0(a.pbl) + ' · LMTD ' + n0(a.pbL)) + K('⚡ Electricity bill (MTD)', n0(a.el), bl) +
     K('Registration (MTD)', n0(a.rg), 'Youth ' + n0(a.yo)) + K('Savings (new A/C)', n0(a.sv), '৳ ' + n0(a.svv)) + K('A2M', a.a2 ? '৳ ' + bdt(a.a2) : 'not doing', esc(a.a2b || '')) + K('Not doing yet', a.ms && a.ms.length ? esc(a.ms.join(', ')) : 'does all', '') + '</div>' +
-    '<h3 class="sec">B2B · Wallet</h3><div class="grid">' + K('MTD B2B Send', '৳ ' + bdt(a.bs), '') + K('MTD B2B Receive', '৳ ' + bdt(a.br), '') + K('Wallet balance', '৳ ' + bdt(a.bal), '') + K('Active days', n0(a.ad2) + ' / ' + META.passed, '') + '</div>' +
+    '<h3 class="sec">B2B · Wallet</h3><div class="grid">' + lbTile(a) + K('MTD B2B Send', '৳ ' + bdt(a.bs), '') + K('MTD B2B Receive', '৳ ' + bdt(a.br), '') + K('Wallet balance', '৳ ' + bdt(a.bal), '') + K('Active days', n0(a.ad2) + ' / ' + META.passed, '') + '</div>' +
     '<h3 class="sec">Shop</h3><p class="small">' + (a.loc ? 'Location ' + a.loc.acc + ' m accuracy · last Merchandiser visit ' + fd(a.loc.ld) + ' — ' + esc(a.loc.ls || '') : 'No shop location in the Merchandiser report') + '</p>' +
     (VIEWONLY() ? '' : '<h3 class="sec">' + (TEAM ? 'Visit notes, last 30 days' : 'My notes today') + ' (' + notes.length + ')</h3>' + (notes.length ? notes.map(n => '<div class="k"><span>' + (TEAM ? esc(fd(n.date)) + ' ' : '') + esc(n.time) + (TEAM && n.by ? ' · ' + esc(n.by) : '') + ' · ' + esc(n.verdict || '') + (n.dist != null ? ' (' + n.dist + ' m)' : '') + '</span><em>' + NOTE_Q.filter(q => n[q.k] != null && n[q.k] !== '' && !(Array.isArray(n[q.k]) && !n[q.k].length)).map(q => esc(q.h) + ' <b>' + esc(Array.isArray(n[q.k]) ? n[q.k].join(', ') : n[q.k]) + '</b>').join(' · ') + '</em></div>').join('') : '<p class="small">None yet</p>'));
   $('prof').hidden = false; window.scrollTo(0, 0);
@@ -378,11 +391,11 @@ function freshFix() {
 function openForm(a) {
   form = { wallet: a.w };
   $('fWho').textContent = a.s + ' · ' + a.w;
-  const shown = q => !q.showIf || form[q.showIf[0]] === q.showIf[1];
+  const shown = q => noteAsk(q, form);
   const draw = () => {
     $('fBody').innerHTML = NOTE_Q.filter(shown).map(q => '<div class="q"><label>' + esc(q.h) + '</label>' +
       (q.type === 'one' || q.type === 'multi' ? '<div class="chips">' + q.opts.map(o => { const on = q.type === 'one' ? form[q.k] === o : (form[q.k] || []).includes(o); return '<button type="button" data-q="' + q.k + '" data-o="' + esc(o) + '" class="' + (on ? 'on' : '') + '">' + esc(o) + '</button>'; }).join('') + '</div>' + (q.other ? '<input type="search" style="margin-top:8px" data-t="' + q.k + 'Other" placeholder="Something else (type)" value="' + esc(form[q.k + 'Other'] || '') + '">' : '') :
-        q.type === 'num' ? '<input type="number" inputmode="numeric" data-t="' + q.k + '" value="' + esc(form[q.k] == null ? '' : form[q.k]) + '">' : '<textarea rows="2" data-t="' + q.k + '">' + esc(form[q.k] || '') + '</textarea>') + '</div>').join('');
+        q.type === 'num' ? '<input type="number" inputmode="numeric" data-t="' + q.k + '" value="' + esc(form[q.k] == null ? '' : form[q.k]) + '">' : '<textarea rows="' + (q.ph ? 4 : 2) + '" data-t="' + q.k + '"' + (q.ph ? ' placeholder="' + esc(q.ph) + '"' : '') + '>' + esc(form[q.k] || '') + '</textarea>') + '</div>').join('');
   };
   draw(); form._draw = draw; form._shown = shown;
   $('gpsTxt').textContent = 'Getting location…'; $('gpsSub').textContent = 'Location is saved with the note and checked against the shop.';
@@ -396,6 +409,7 @@ $('fBody').addEventListener('click', e => {
 $('fBody').addEventListener('input', e => { const t = e.target.closest('[data-t]'); if (!t) return; const q = NOTE_Q.find(x => x.k === t.dataset.t); form[t.dataset.t] = q && q.type === 'num' ? (t.value === '' ? null : +t.value) : t.value; });
 $('fSave').onclick = async () => {
   const a = cur, d = new Date(), dso = META.dsos.find(x => x.ra === a.ra) || {};
+  if (!form.open) { toast('✖ Answer "Shop open?" first (Yes or No)', 6000); return; }
   $('fSave').disabled = true; $('fSave').textContent = '📍 Getting location…';
   const fix = await freshFix();
   if (!fix) { $('fSave').disabled = false; $('fSave').textContent = '✔ Submit note'; GPS = { err: 1 }; gpsLine(); toast('✖ Location is needed to submit. Allow location and try again.', 7000); return; }
@@ -444,12 +458,12 @@ function renderNotes() {
     Object.values(grp).forEach(g => { if (g.length >= 3 && new Set(g.map(n => n.wallet)).size >= 3) g.forEach(n => (SUS[n.id] = SUS[n.id] || []).push('same answers on ' + g.length + ' notes this day')); });
   }
   // verification per person
-  const per = {}; inP.forEach(n => { const p = per[n.by || '?'] = per[n.by || '?'] || { n: 0, ok: 0, near: 0, bad: 0, na: 0 }; p.n++; p[V(n)]++; if (SUS[n.id]) p.sus = (p.sus || 0) + 1; });
+  const per = {}; inP.forEach(n => { const p = per[n.by || '?'] = per[n.by || '?'] || { n: 0, ok: 0, near: 0, bad: 0, na: 0 }; p.n++; p[V(n)]++; if (n.open === 'No') p.cl = (p.cl || 0) + 1; if (SUS[n.id]) p.sus = (p.sus || 0) + 1; });
   const tot = { n: 0, ok: 0, near: 0, bad: 0, na: 0 }; Object.values(per).forEach(p => Object.keys(tot).forEach(k => tot[k] += p[k]));
   const rate = p => p.n - p.na ? Math.round(p.ok / (p.n - p.na) * 100) + '%' : '–';
-  const vt = '<table class="vt"><tr><th>Person</th><th>Visits</th><th>✔ At shop</th><th>⚠ Near</th><th>✖ Not</th><th>? No GPS / no shop loc</th><th>At-shop rate</th>' + (on('suspicious') ? '<th>⚠ Suspicious</th>' : '') + '</tr>' +
-    Object.keys(per).sort().map(k => { const p = per[k]; return '<tr><td>' + esc(k) + '</td><td>' + p.n + '</td><td>' + p.ok + '</td><td>' + p.near + '</td><td style="color:var(--bad)">' + p.bad + '</td><td>' + p.na + '</td><td><b>' + rate(p) + '</b></td>' + (on('suspicious') ? '<td>' + (p.sus ? '<button class="lnk bad" data-sus="' + esc(k) + '">' + p.sus + ' ›</button>' : '0') + '</td>' : '') + '</tr>'; }).join('') +
-    '<tr class="tt"><td>Total</td><td>' + tot.n + '</td><td>' + tot.ok + '</td><td>' + tot.near + '</td><td>' + tot.bad + '</td><td>' + tot.na + '</td><td>' + rate(tot) + '</td>' + (on('suspicious') ? '<td>' + Object.keys(SUS).length + '</td>' : '') + '</tr></table>' +
+  const vt = '<table class="vt"><tr><th>Person</th><th>Visits</th><th>✔ At shop</th><th>⚠ Near</th><th>✖ Not</th><th>? No GPS / no shop loc</th><th>At-shop rate</th><th>Shop closed</th>' + (on('suspicious') ? '<th>⚠ Suspicious</th>' : '') + '</tr>' +
+    Object.keys(per).sort().map(k => { const p = per[k]; return '<tr><td>' + esc(k) + '</td><td>' + p.n + '</td><td>' + p.ok + '</td><td>' + p.near + '</td><td style="color:var(--bad)">' + p.bad + '</td><td>' + p.na + '</td><td><b>' + rate(p) + '</b></td><td>' + (p.cl || 0) + '</td>' + (on('suspicious') ? '<td>' + (p.sus ? '<button class="lnk bad" data-sus="' + esc(k) + '">' + p.sus + ' ›</button>' : '0') + '</td>' : '') + '</tr>'; }).join('') +
+    '<tr class="tt"><td>Total</td><td>' + tot.n + '</td><td>' + tot.ok + '</td><td>' + tot.near + '</td><td>' + tot.bad + '</td><td>' + tot.na + '</td><td>' + rate(tot) + '</td><td>' + inP.filter(n => n.open === 'No').length + '</td>' + (on('suspicious') ? '<td>' + Object.keys(SUS).length + '</td>' : '') + '</tr></table>' +
     (nSus ? '<div class="susl"><b>⚠ ' + esc(nSus) + ' — suspicious notes</b>' + inP.filter(n => n.by === nSus && SUS[n.id]).sort((x, y) => (x.date + x.time) < (y.date + y.time) ? -1 : 1).map(n => '<button class="open" data-open="' + esc(n.wallet) + '"><b>' + esc(n.shop) + '</b><small>' + esc(fd(n.date)) + ' ' + esc(n.time) + ' · DSO ' + esc(n.dso || '') + ' · ' + esc(n.verdict || '') + '</small><small style="color:var(--bad)">' + esc([...new Set(SUS[n.id])].join(' · ')) + '</small></button>').join('') + '<small>Only a flag for you to check — nothing is blocked.</small></div>' : '');
   const covHtml = () => {
     const ms = today().slice(0, 8) + '01', sup = [...new Set(META.dsos.map(d => d.dss).filter(x => x && x !== 'No DSS'))].sort(), allA = Object.values(AG).flat();
