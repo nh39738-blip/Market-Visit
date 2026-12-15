@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market Visit</title>
+<meta name="theme-color" content="#bfe3ee">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="robots" content="noindex">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--card:light-dark(#ffffff,#13262f);--ink:light-dark(#13242e,#e6eef2);--mut:light-dark(#5b6b74,#9fb2bb);--sea:light-dark(#bfe3ee,#17394a);--line:light-dark(#e3e6dc,#24414e);--acc:#d6127e;--brown:light-dark(#a8551b,#e39a62);--good:light-dark(#0a7d1f,#5fd47a);--warn:light-dark(#8a5a00,#f2c14e);--bad:light-dark(#b42324,#ff7b7b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+button,select,input,textarea{font:inherit;color:inherit}
+h1,h2,h3{line-height:1.1;margin:0}
+.wrap{max-width:760px;margin:0 auto;padding:0 14px 120px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--sea);padding:16px 14px 14px}
+header .wrap{padding-bottom:0}
+header h1{font-size:30px;font-weight:800;letter-spacing:-.3px}
+header p{margin:4px 0 0;color:var(--mut);font-size:14px}
+.ctl{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:12px}
+select,input[type=search],input[type=number],textarea{width:100%;min-height:46px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px 12px;font-size:16px}
+.seg{display:flex;gap:6px;overflow-x:auto}
+.seg button{flex:none;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-weight:600}
+.seg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style>
+<header><div class="wrap">
+  <h1>Market Visit</h1>
+  <p id="sub">Loading data…</p>
+  <div class="ctl">
+    <select id="dso" aria-label="DSO"></select>
+    <div class="seg" id="mode"><button data-m="top" class="on">Top 20</button><button data-m="bottom">Bottom 10</button><button data-m="all">All</button><button data-m="noloc">No location</button><button data-m="notes">My notes today</button></div>
+    <input type="search" id="q" placeholder="Wallet, shop or market name">
+  </div>
+</div></header>
+
+<style>
+.list{display:grid;gap:10px;margin-top:14px}
+.ag{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center}
+.ag input{width:24px;height:24px;accent-color:var(--acc)}
+.ag b{display:block;font-size:16px}
+.ag small{color:var(--mut);font-size:13px;display:block}
+.pill{display:inline-block;font-weight:800;font-size:14px;padding:2px 10px;border-radius:999px;white-space:nowrap}
+.p-good{background:color-mix(in srgb,var(--good) 18%,transparent);color:var(--good)}
+.p-warn{background:color-mix(in srgb,var(--warn) 20%,transparent);color:var(--warn)}
+.p-bad{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
+.open{border:0;background:none;text-align:left;padding:0;cursor:pointer}
+.empty{color:var(--mut);text-align:center;padding:30px 10px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:700;text-decoration:none;color:var(--ink);cursor:pointer}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn:focus-visible,select:focus-visible,input:focus-visible,.seg button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+</style>
+<style>
+#sum{margin-top:14px}
+.sm{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
+.sm h2{font-size:15px;font-weight:700;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.sm h2 small{font-weight:400;color:var(--mut);font-size:12px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.tile{border:1px solid transparent;border-radius:12px;padding:8px 4px;text-align:center;cursor:pointer;font:inherit}
+.tile span{display:block;font-size:12px;font-weight:600}
+.tile strong{display:block;font-size:24px;line-height:1.2}
+.tile em{display:block;font-style:normal;font-size:12px;color:var(--mut)}
+.tile.on{border-color:var(--ink)}
+.t-good{background:color-mix(in srgb,var(--good) 14%,transparent);color:var(--good)}
+.t-blue{background:color-mix(in srgb,#2f7fd6 14%,transparent);color:light-dark(#1f5fa8,#8cc0f5)}
+.t-warn{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.fall{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:8px;border:1px solid transparent;border-radius:12px;padding:10px 12px;background:color-mix(in srgb,var(--bad) 13%,transparent);color:var(--bad);font-weight:700;cursor:pointer}
+.fall.on{border-color:var(--ink)}
+.lh{margin-bottom:2px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700}
+.lh button{white-space:nowrap;flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 12px;font-weight:600;cursor:pointer}
+</style>
+<main class="wrap">
+  <div id="sum"></div>
+  <div id="note" class="empty" hidden></div>
+  <div class="list" id="list"></div>
+</main>
+<div class="bar"><a class="btn pri" id="route" href="#" hidden>🗺 Route (<span id="rc">0</span>)</a><button class="btn" id="menuBtn">☰ Account</button></div>
+
+<style>
+.sheet{position:fixed;inset:0;background:var(--bg);overflow-y:auto;z-index:20}
+.sheet .top{position:sticky;top:0;background:var(--sea);padding:12px 14px;display:flex;gap:10px;align-items:center;z-index:2}
+.sheet .top h2{font-size:20px;flex:1}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.k{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.k span{display:block;color:var(--mut);font-size:13px}
+.k strong{display:block;font-size:20px;font-weight:800}
+.k em{display:block;font-style:normal;color:var(--mut);font-size:13px}
+.sec{margin:18px 0 6px;font-size:15px;color:var(--brown);font-weight:800}
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.q{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}
+.q label{display:block;font-weight:700;margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);font-weight:600}
+.chips button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.small{font-size:13px;color:var(--mut)}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:40;max-width:90vw;display:none}
+</style>
+<section class="sheet" id="prof" hidden><div class="top"><button class="btn" data-close="prof">←</button><h2 id="pTitle"></h2></div><div class="wrap" id="pBody"></div></section>
+<section class="sheet" id="form" hidden><div class="top"><button class="btn" data-close="form">←</button><h2>Visit note</h2></div><div class="wrap"><p class="small" id="fWho"></p><div class="k" id="gpsBox"><span>📍 Your location</span><strong id="gpsTxt">Getting location…</strong><em id="gpsSub">Location is saved with the note and checked against the shop.</em></div><div id="fBody"></div><button class="btn pri" id="fSave" style="width:100%;margin-top:10px">✔ Submit note</button></div></section>
+<section class="sheet" id="menu" hidden><div class="top"><button class="btn" data-close="menu">←</button><h2>Account</h2></div><div class="wrap">
+  <p id="acct" class="small"></p>
+  <div class="acts" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button class="btn pri" id="reload">⟳ Refresh data</button><button class="btn" id="logout">Log out</button></div>
+  <p class="small" id="qInfo"></p>
+  <p class="small">Visit notes go straight to the Google Sheet with your location. If there is no internet, the note waits on the phone and is sent automatically when the internet is back.</p>
+</div></section>
+<section class="sheet" id="login" hidden><div class="top"><h2>Market Visit — Login</h2></div><div class="wrap">
+  <div id="apiBox" hidden><h3 class="sec">Connection</h3><p class="small">Open the link your manager shared (it contains the connection). Or paste the Google Apps Script web app URL:</p><input type="search" id="apiIn" placeholder="https://script.google.com/macros/s/…/exec"></div>
+  <h3 class="sec">Login name</h3><input type="text" id="uSel" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Your own login name" style="width:100%;min-height:46px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px 12px;font-size:16px">
+  <h3 class="sec">Password</h3><input type="password" id="pwIn" autocomplete="current-password" style="width:100%;min-height:46px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px 12px;font-size:16px">
+  <button class="btn pri" id="loginBtn" style="width:100%;margin-top:14px">Log in</button>
+  <p class="small" id="loginMsg"></p>
+</div></section>
+<div id="toast"></div>
+
+<script>// Visit-note questions — shared by the laptop dashboard and the phone page, so the Excel columns always match.
+var NOTE_Q = [
+  { k: 'trade', h: 'Trade letter available?', type: 'one', opts: ['Yes', 'No'] },
+  { k: 'campaign', h: 'Aware of current campaign?', type: 'one', opts: ['Yes', 'No', 'Partly'] },
+  { k: 'footfall', h: 'Peak customer time', type: 'multi', opts: ['Morning', 'Noon', 'Afternoon', 'Evening', 'Night'] },
+  { k: 'service', h: 'Getting proper service?', type: 'one', opts: ['Yes', 'No', 'Average'] },
+  { k: 'feedback', h: 'Service feedback', type: 'text' },
+  { k: 'regCust', h: 'Registration customers come?', type: 'one', opts: ['Yes', 'No'] },
+  { k: 'billCust', h: 'Bill payment customers come?', type: 'one', opts: ['Yes', 'No'] },
+  { k: 'pressure', h: 'Pressure on any parameter?', type: 'one', opts: ['Yes', 'No'] },
+  { k: 'pressureOn', h: 'Pressure on which parameter', type: 'multi', opts: ['Transaction', 'PayBill', 'Registration', 'Savings', 'A2M', 'B2B'], other: true, showIf: ['pressure', 'Yes'] },
+  { k: 'elec', h: 'Takes electricity bills?', type: 'one', opts: ['Yes', 'No'] },
+  { k: 'elecCount', h: 'Electricity bills per month (count)', type: 'num', showIf: ['elec', 'Yes'] },
+  { k: 'elecAmount', h: 'Electricity bills per month (Tk)', type: 'num', showIf: ['elec', 'Yes'] },
+  { k: 'elecProb', h: 'Electricity bill problems', type: 'multi', opts: ['Bill returned', 'Bill failed', 'Cannot see returned bill', 'No problem'], other: true, showIf: ['elec', 'Yes'] },
+  { k: 'prefTime', h: 'Preferred service time', type: 'multi', opts: ['Morning', 'Noon', 'Afternoon', 'Evening'] },
+  { k: 'svcFreq', h: 'Service needed per day', type: 'one', opts: ['1', '2', '3', '4+'] },
+  { k: 'nagad', h: 'Nagad monthly transaction (Tk)', type: 'num' },
+  { k: 'rocket', h: 'Rocket monthly transaction (Tk)', type: 'num' },
+  { k: 'upay', h: 'Upay monthly transaction (Tk)', type: 'num' },
+  { k: 'otherMfs', h: 'Other MFS monthly transaction (Tk)', type: 'num' },
+  { k: 'remarks', h: 'Remarks', type: 'text' }
+];
+var NOTE_META = [['id', 'Note ID'], ['date', 'Date'], ['time', 'Time'], ['by', 'By'], ['wallet', 'Agent Wallet'], ['shop', 'Shop'], ['dso', 'DSO'], ['dss', 'DSS'], ['lat', 'Latitude'], ['lng', 'Longitude'], ['gpsLat', 'GPS Lat'], ['gpsLng', 'GPS Lng'], ['gpsAcc', 'GPS accuracy (m)'], ['dist', 'Distance (m)'], ['verdict', 'Verdict']];
+// older notes were saved with Bangla labels/answers: map them to English so nothing is lost
+var NOTE_OLD_H = { 'ট্রেড লেটার আছে?': 'trade', 'বর্তমান ক্যাম্পেইন জানে?': 'campaign', 'কাস্টমার বেশি আসে কখন?': 'footfall', 'সার্ভিস ঠিকমতো পাচ্ছে?': 'service', 'সার্ভিস নিয়ে ফিডব্যাক': 'feedback', 'Registration-এর কাস্টমার আসে?': 'regCust', 'বিল দিতে কাস্টমার আসে?': 'billCust', 'কোনো প্যারামিটার নিয়ে প্রেসার দেওয়া হচ্ছে?': 'pressure', 'কোন প্যারামিটার নিয়ে প্রেসার': 'pressureOn', 'বিদ্যুৎ বিল দেয়?': 'elec', 'মাসে কয়টা বিদ্যুৎ বিল আসে': 'elecCount', 'মাসে বিদ্যুৎ বিল কত টাকা': 'elecAmount', 'বিদ্যুৎ বিল দিতে সমস্যা': 'elecProb', 'কোন সময়ে সার্ভিস পেলে ভালো': 'prefTime', 'দিনে কয়বার সার্ভিস দরকার': 'svcFreq', 'Nagad মাসিক লেনদেন (৳)': 'nagad', 'Rocket মাসিক লেনদেন (৳)': 'rocket', 'Upay মাসিক লেনদেন (৳)': 'upay', 'অন্যান্য MFS মাসিক লেনদেন (৳)': 'otherMfs', 'অন্যান্য মন্তব্য': 'remarks', 'তারিখ': 'date', 'সময়': 'time' };
+var NOTE_OLD_V = { 'হ্যাঁ': 'Yes', 'না': 'No', 'কিছুটা': 'Partly', 'মোটামুটি': 'Average', 'সকাল': 'Morning', 'দুপুর': 'Noon', 'বিকাল': 'Afternoon', 'সন্ধ্যা': 'Evening', 'রাত': 'Night', 'বিল ফেরত আসে': 'Bill returned', 'বিল ফেইল হয়': 'Bill failed', 'ফেরত আসলে দেখতে পারে না': 'Cannot see returned bill', 'কোনো সমস্যা নেই': 'No problem', '১': '1', '২': '2', '৩': '3', '৪+': '4+' };
+function noteEn(n) { NOTE_Q.forEach(function (q) { var v = n[q.k]; if (v == null) return; if (Array.isArray(v)) n[q.k] = v.map(function (x) { return NOTE_OLD_V[x] || x; }); else if (typeof v === 'string' && NOTE_OLD_V[v]) n[q.k] = NOTE_OLD_V[v]; }); return n; }
+// one row per note: the header list used for every Excel export / import
+function noteHeaders() { var h = NOTE_META.map(function (m) { return m[1]; }); NOTE_Q.forEach(function (q) { h.push(q.h); if (q.other) h.push(q.h + ' (Other)'); }); h.push('Google Maps'); return h; }
+function noteRow(n) { var r = NOTE_META.map(function (m) { return n[m[0]] == null ? '' : n[m[0]]; }); NOTE_Q.forEach(function (q) { var v = n[q.k]; r.push(v == null ? '' : Array.isArray(v) ? v.join('; ') : v); if (q.other) r.push(n[q.k + 'Other'] || ''); }); r.push(n.lat && n.lng ? 'https://maps.google.com/?q=' + n.lat + ',' + n.lng : ''); return r; }
+// turns rows read from a notes Excel (array of arrays, header first) back into note objects
+function notesFromRows(rows) {
+  var hi = rows.findIndex(function (r) { return r && r.indexOf('Note ID') >= 0; }); if (hi < 0) return [];
+  var h = rows[hi].map(function (x) { x = x == null ? '' : String(x).trim(); var k = NOTE_OLD_H[x]; if (k) { var q = NOTE_Q.find(function (y) { return y.k === k; }); if (q) return q.h; if (k === 'date') return 'Date'; if (k === 'time') return 'Time'; } return x.replace(' (অন্যান্য)', ' (Other)').replace(/^(.*) \(Other\)$/, function (m, a) { var k2 = NOTE_OLD_H[a]; var q2 = k2 && NOTE_Q.find(function (y) { return y.k === k2; }); return (q2 ? q2.h : a) + ' (Other)'; }); }), ix = function (t) { return h.indexOf(t); };
+  return rows.slice(hi + 1).filter(function (r) { return r && r[ix('Note ID')]; }).map(function (r) {
+    var n = {}; NOTE_META.forEach(function (m) { var v = r[ix(m[1])]; n[m[0]] = v == null || v === '' ? (/^(lat|lng|gpsLat|gpsLng|gpsAcc|dist)$/.test(m[0]) ? null : '') : /^(lat|lng|gpsLat|gpsLng|gpsAcc|dist)$/.test(m[0]) ? (+v || null) : String(v).trim(); });
+    if (/^\d{10}$/.test(n.wallet)) n.wallet = '0' + n.wallet;
+    if (typeof r[ix('Date')] === 'number') { var d = new Date(Math.round((r[ix('Date')] - 25569) * 864e5)); n.date = d.toISOString().slice(0, 10); }
+    NOTE_Q.forEach(function (q) { var i = ix(q.h); if (i < 0) return; var v = r[i]; if (v == null || v === '') return; if (q.type === 'multi') n[q.k] = String(v).split(/;\s*/).filter(Boolean); else if (q.type === 'num') n[q.k] = +v || 0; else n[q.k] = String(v).trim(); if (q.other) { var o = r[ix(q.h + ' (Other)')]; if (o) n[q.k + 'Other'] = String(o).trim(); } });
+    return noteEn(n);
+  });
+}
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const n0 = x => x == null ? '–' : (Math.round(x) || 0).toLocaleString('en-IN');
+const bdt = x => { if (x == null) return '–'; const a = Math.abs(x); return a >= 1e7 ? (x / 1e7).toFixed(2) + ' Cr' : a >= 1e5 ? (x / 1e5).toFixed(2) + ' Lac' : n0(x); };
+const pct = p => p == null ? '–' : (p * 100).toFixed(1) + '%';
+const pcls = p => p == null ? '' : p >= 1 ? 'p-good' : p >= .8 ? 'p-warn' : 'p-bad';
+const pill = p => '<span class="pill ' + pcls(p) + '">' + pct(p) + '</span>';
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const fd = d => { if (!d) return '–'; const p = d.split('-'); return (+p[2]) + ' ' + MON[+p[1] - 1]; };
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const intl = w => { const s = String(w || '').replace(/\D/g, ''); return s.startsWith('880') ? s : s.startsWith('0') ? '88' + s : '880' + s; };
+const dirUrl = l => 'https://www.google.com/maps/dir/?api=1&destination=' + l.lat + ',' + l.lng + '&travelmode=driving';
+const toast = (m, ms) => { const t = $('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(() => t.style.display = 'none', ms || 3500); };
+const band = p => p >= 1 ? '100%+' : p >= .9 ? '90–99%' : p >= .8 ? '80–89%' : p >= .7 ? '70–79%' : '<70%';
+
+let META = null, AG = {}, NOTES = {}, mode = 'top', sel = {}, cur = null, form = {}, ME = null, GPS = null, gpsWatch = null;
+const LS = { get(k) { try { return JSON.parse(localStorage.getItem('fv.' + k) || 'null'); } catch (e) { return null; } }, set(k, v) { try { if (v == null) localStorage.removeItem('fv.' + k); else localStorage.setItem('fv.' + k, JSON.stringify(v)); } catch (e) {} } };
+// connection: the shared link carries the Apps Script URL after "#api="
+(function () { const m = /[#&]api=([^&]+)/.exec(location.hash); if (m) { LS.set('api', decodeURIComponent(m[1])); history.replaceState(null, '', location.pathname); } })();
+const API = () => LS.get('api');
+async function api(body, tries) {
+  const r = await fetch(API(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), redirect: 'follow' });
+  const j = await r.json();
+  if (!j.ok) { if (j.error === 'LOGIN') { showLogin('Please log in again'); } throw new Error(j.error || 'Error'); }
+  return j;
+}
+const gTxt = g => g == null ? '' : '<span style="color:' + (g >= 0 ? 'var(--good)' : 'var(--bad)') + ';font-weight:700">' + (g >= 0 ? '▲ ' : '▼ ') + pct(Math.abs(g)) + '</span>';
+const prevSame = d => { const x = new Date(d.slice(0, 8) + '01T00:00:00Z'); x.setUTCDate(0); const last = x.getUTCDate(); return x.toISOString().slice(0, 8) + String(Math.min(+d.slice(8), last)).padStart(2, '0'); };
+const K = (l, v, s) => '<div class="k"><span>' + l + '</span><strong>' + v + '</strong>' + (s ? '<em>' + s + '</em>' : '') + '</div>';
+const distM = (a, b) => { const R = 6371000, t = Math.PI / 180, x = Math.sin((b.lat - a.lat) * t / 2) ** 2 + Math.cos(a.lat * t) * Math.cos(b.lat * t) * Math.sin((b.lng - a.lng) * t / 2) ** 2; return 2 * R * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x)); };
+
+/* ---------- login ---------- */
+async function showLogin(msg) {
+  ['prof', 'form', 'menu'].forEach(id => $(id).hidden = true);
+  $('login').hidden = false; $('loginMsg').textContent = msg || ''; $('apiBox').hidden = !!API();
+  const last = LS.get('lastUser'); if (last && !$('uSel').value) $('uSel').value = last;
+}
+$('apiIn').onchange = () => { const v = $('apiIn').value.trim(); if (/^https:\/\/script\.google(usercontent)?\.com\//.test(v)) { LS.set('api', v); showLogin(); } else $('loginMsg').textContent = 'That is not an Apps Script web app URL'; };
+$('pwIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn').click(); });
+$('loginBtn').onclick = async () => {
+  if (!API()) { $('loginMsg').textContent = 'Connection missing — open the shared link'; return; }
+  if (!$('uSel').value.trim() || !$('pwIn').value) { $('loginMsg').textContent = 'Type your login name and password'; return; }
+  $('loginBtn').disabled = true; $('loginMsg').textContent = 'Checking…';
+  try { const r = await api({ action: 'login', user: $('uSel').value.trim(), password: $('pwIn').value }); ME = { token: r.token, user: r.user, role: r.role, dss: r.dss, exp: r.exp }; LS.set('me', ME); LS.set('lastUser', r.user); $('pwIn').value = ''; $('login').hidden = true; await loadData(); }
+  catch (e) { $('loginMsg').textContent = '✖ ' + e.message; }
+  $('loginBtn').disabled = false;
+};
+$('logout').onclick = async () => { try { await api({ action: 'logout', token: ME && ME.token }); } catch (e) {} ME = null; LS.set('me', null); LS.set('data', null); META = null; AG = {}; showLogin('Logged out'); };
+
+/* ---------- data ---------- */
+function setData(d) { META = d.meta; AG = {}; (d.agents || []).forEach(a => { (AG[a.ra] = AG[a.ra] || []).push(a); }); }
+async function loadData() {
+  $('sub').textContent = 'Loading data…';
+  try { const d = await api({ action: 'data', token: ME.token }); setData(d); LS.set('data', { meta: d.meta, agents: d.agents }); await loadMyNotes(); }
+  catch (e) { const c = LS.get('data'); if (c && e.message !== 'LOGIN') { setData(c); toast('Offline — showing saved data', 5000); } else if (e.message !== 'LOGIN') toast('✖ ' + e.message, 6000); }
+  sub(); fillDso(); render(); flushQueue();
+}
+let TEAM = false, nDays = 0, nWho = '';
+const dayBack = k => { const d = new Date(); d.setDate(d.getDate() - k); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+async function loadMyNotes() { const adm = ME && ME.role === 'admin'; try { const r = await api({ action: 'myNotes', token: ME.token, since: adm ? dayBack(30) : today(), all: adm }); TEAM = !!r.team; NOTES = {}; r.notes.forEach(n => NOTES[n.id] = n); } catch (e) {}
+  const mb = document.querySelector('#mode [data-m="notes"]'); if (mb) mb.textContent = TEAM ? 'Team notes' : 'My notes today'; (LS.get('queue') || []).forEach(q => NOTES[q.note.id] = Object.assign({ verdict: '⏳ waiting for internet' }, q.note)); }
+function sub() { $('sub').textContent = META ? (ME ? (ME.role === 'admin' ? 'All DSOs' : ME.dss) + ' · ' : '') + 'data ' + fd(META.date) + ' · day ' + META.passed + '/' + META.days + (META.liveDate ? ' · today = ' + fd(META.liveDate) : '') : (ME ? (ME.role === 'admin' ? 'All DSOs' : ME.dss) + ' · ' : '') + 'No data in the Google Sheet yet — send it from the laptop dashboard'; }
+function fillDso() {
+  const s = $('dso'), keep = s.value || LS.get('dso') || '';
+  const ds = META ? META.dsos.slice().sort((a, b) => a.dso < b.dso ? -1 : 1) : [];
+  s.innerHTML = '<option value="">— Select DSO —</option>' + ds.map(d => '<option value="' + esc(d.ra) + '">' + esc(d.dso) + ' (' + (AG[d.ra] || []).length + ')</option>').join('');
+  if (ds.some(d => d.ra === keep)) s.value = keep; else if (ds.length === 1) s.value = ds[0].ra;
+}
+const BL = { b100: ['100%+', a => a.p >= 1], b90: ['90–99%', a => a.p >= .9 && a.p < 1], b80: ['80–89%', a => a.p >= .8 && a.p < .9], drop: ['Fell below 100% since yesterday', a => a.y != null && a.y >= 1 && a.p < 1] };
+const yB = (a, lo, hi) => a.y != null && a.y >= lo && a.y < hi;
+function scopeAg() { const ra = $('dso').value; return (ra ? (AG[ra] || []) : Object.values(AG).flat()).filter(a => a.t > 0 && a.p != null); }
+function renderSum() {
+  const S = $('sum'); if (!META || !ME) { S.innerHTML = ''; return; }
+  const A = scopeAg(), ra = $('dso').value, d = ra && META.dsos.find(x => x.ra === ra);
+  const hasY = A.some(a => a.y != null);
+  const t = (k, cls, lo, hi) => { const n = A.filter(BL[k][1]).length, ny = A.filter(a => yB(a, lo, hi)).length, df = n - ny;
+    return '<button class="tile ' + cls + (mode === k ? ' on' : '') + '" data-band="' + k + '"><span>' + BL[k][0] + '</span><strong>' + n + '</strong><em>' + (hasY ? (df === 0 ? 'same as yday' : (df > 0 ? '▲ ' : '▼ ') + Math.abs(df) + ' vs yday') : '&nbsp;') + '</em></button>'; };
+  const dr = A.filter(BL.drop[1]).length;
+  S.innerHTML = '<div class="sm"><h2>' + (d ? esc(d.dso) : ME.role === 'admin' ? 'All DSOs' : 'All my DSOs') + ' <small>' + A.length + ' agents · MTD% on ' + fd(META.date) + '</small></h2><div class="tiles">' + t('b100', 't-good', 1, 9e9) + t('b90', 't-blue', .9, 1) + t('b80', 't-warn', .8, .9) + '</div>' +
+    (hasY ? '<button class="fall' + (mode === 'drop' ? ' on' : '') + '" data-band="drop"><span>▼ Fell below 100% since yesterday</span><span>' + dr + ' ›</span></button>' : '') + '</div>';
+}
+function renderBand() {
+  const L = $('list'), q = $('q').value.trim().toLowerCase(), ra = $('dso').value;
+  $('note').hidden = true;
+  let A = scopeAg().filter(BL[mode][1]).filter(a => !q || (a.w + ' ' + a.s + ' ' + a.ad).toLowerCase().includes(q));
+  A = mode === 'drop' ? A.sort((a, b) => b.y - a.y) : A.sort((a, b) => mode === 'b100' ? b.p - a.p : b.p - a.p);
+  const dn = r => { const x = META.dsos.find(d => d.ra === r); return x ? x.dso : ''; };
+  L.innerHTML = '<div class="lh"><span>' + BL[mode][0] + ' · ' + A.length + '</span><button data-band="close">✕ Close</button></div>' + (A.length ? A.map(a => '<div class="ag">' + (a.loc ? '<input type="checkbox" aria-label="Add to route" data-sel="' + esc(a.w) + '"' + (sel[a.w] ? ' checked' : '') + '>' : '<span class="small">–</span>') +
+    '<button class="open" data-open="' + esc(a.w) + '"><b>' + esc(a.s) + '</b><small>' + esc(a.w) + (ra ? '' : ' · DSO ' + esc(dn(a.ra))) + ' · ' + esc(a.ad) + '</small><small>MTD ৳ ' + bdt(a.m) + ' · LMTD ' + (a.l == null ? '–' : '৳ ' + bdt(a.l)) + ' ' + gTxt(a.g) + '</small><small>Needed today for 100% ৳ ' + n0(a.n100) + (mode === 'drop' ? ' · yesterday ' + pct(a.y) : '') + '</small></button>' + pill(a.p) + '</div>').join('') : '<div class="empty">None</div>');
+  updRoute();
+}
+async function render() {
+  const ra = $('dso').value, q = $('q').value.trim().toLowerCase(), L = $('list'), N = $('note');
+  $('route').hidden = true;
+  renderSum();
+  const tb = document.querySelector('#mode [data-m="top"]'); if (tb) tb.textContent = ra ? 'Top 10' : 'Top 20';
+  if (BL[mode]) return renderBand();
+  if (mode === 'notes') return renderNotes();
+  if (!META) { L.innerHTML = ''; N.hidden = false; N.textContent = ME ? 'No data yet.' : ''; return; }
+  if (!ra && mode !== 'top') { L.innerHTML = ''; N.hidden = false; N.textContent = 'Select the DSO whose route you are visiting.'; return; }
+  N.hidden = true;
+  let A = (ra ? (AG[ra] || []) : Object.values(AG).flat()).filter(a => !q || (a.w + ' ' + a.s + ' ' + a.ad).toLowerCase().includes(q));
+  const home = !ra && mode === 'top', tsort = LS.get('tsort') || 'm';
+  if (mode === 'top') A = ra ? A.slice().sort((a, b) => b.p - a.p).slice(0, 10) : A.slice().sort((a, b) => (b[tsort] || 0) - (a[tsort] || 0)).slice(0, 20);
+  else if (mode === 'bottom') A = A.filter(a => a.t > 0).sort((a, b) => a.p - b.p).slice(0, 10);
+  else if (mode === 'noloc') A = A.filter(a => !a.loc);
+  else A = A.slice().sort((a, b) => b.p - a.p);
+  const dn = r => { const x = META.dsos.find(d => d.ra === r); return x ? x.dso : ''; };
+  const hd = home ? '<div class="lh"><span>Top 20 · ' + (ME && ME.role === 'admin' ? 'whole distribution' : 'all my DSOs') + '</span></div><div class="seg" style="margin:6px 0 2px"><span class="small" style="align-self:center">Sort by</span><button data-tsort="m" class="' + (tsort === 'm' ? 'on' : '') + '">MTD transaction</button><button data-tsort="p" class="' + (tsort === 'p' ? 'on' : '') + '">MTD %</button></div>' : '';
+  L.innerHTML = hd + (A.length ? A.map((a, i) => '<div class="ag">' + (a.loc ? '<input type="checkbox" aria-label="Add to route" data-sel="' + esc(a.w) + '"' + (sel[a.w] ? ' checked' : '') + '>' : '<span class="small">–</span>') +
+    '<button class="open" data-open="' + esc(a.w) + '"><b>' + (home ? '#' + (i + 1) + ' ' : '') + esc(a.s) + '</b><small>' + esc(a.w) + (ra ? '' : ' · DSO ' + esc(dn(a.ra))) + ' · ' + esc(a.ad) + '</small><small>MTD ৳ ' + bdt(a.m) + ' · LMTD ' + (a.l == null ? '–' : '৳ ' + bdt(a.l)) + ' ' + gTxt(a.g) + '</small><small>Needed today for 100% ৳ ' + n0(a.n100) + (a.st ? ' · 🔥 ' + a.st + ' days 100%+' : '') + '</small></button>' + pill(a.p) + '</div>').join('') : '<div class="empty">None</div>');
+  updRoute();
+}
+function updRoute() {
+  const pts = Object.keys(sel).map(w => sel[w]).filter(Boolean), r = $('route');
+  $('rc').textContent = pts.length; r.hidden = !pts.length;
+  if (pts.length) { const last = pts[pts.length - 1], mid = pts.slice(0, -1).map(p => p.lat + ',' + p.lng).join('|'); r.href = 'https://www.google.com/maps/dir/?api=1&destination=' + last.lat + ',' + last.lng + (mid ? '&waypoints=' + encodeURIComponent(mid) : '') + '&travelmode=driving'; r.target = '_blank'; r.rel = 'noopener'; }
+}
+function profile(w) {
+  const a = Object.values(AG).flat().find(x => x.w === w); if (!a) return; cur = a;
+  $('pTitle').textContent = a.s;
+  const notes = Object.values(NOTES).filter(n => n.wallet === w).sort((x, y) => (y.date + y.time) > (x.date + x.time) ? 1 : -1);
+  const bl = a.bl ? Object.keys(a.bl).filter(k => a.bl[k] && k !== 'Electricity').map(k => esc(k) + ' ' + a.bl[k]).join(' · ') : '';
+  $('pBody').innerHTML = '<p class="small">' + esc(a.w) + ' · ' + esc(a.c) + ' · ' + esc(a.th) + '<br>' + esc(a.ad) + '</p>' +
+    '<div class="acts">' + (a.loc ? '<a class="btn pri" target="_blank" rel="noopener" href="' + dirUrl(a.loc) + '">📍 Path</a>' : '<span class="btn" aria-disabled="true">📍 none</span>') +
+    '<a class="btn" href="tel:+' + intl(a.w) + '">📞 Call</a><a class="btn" target="_blank" rel="noopener" href="https://wa.me/' + intl(a.w) + '">💬 WhatsApp</a></div>' +
+    '<button class="btn pri" style="width:100%" id="newNote">📝 Write visit note</button>' +
+    '<h3 class="sec">Transaction</h3><div class="grid">' + K('MTD (' + fd(META.date) + ')', '৳ ' + bdt(a.m), 'MTD target ৳ ' + bdt(a.mt)) + K('LMTD (' + fd(prevSame(META.date)) + ')', a.l == null ? '–' : '৳ ' + bdt(a.l), 'same day last month') + K('Growth vs LMTD', a.g == null ? '–' : gTxt(a.g), a.l != null ? (a.m - a.l >= 0 ? '+' : '−') + '৳ ' + bdt(Math.abs(a.m - a.l)) : '') + K('MTD%', pill(a.p), band(a.p) + (a.y != null ? ' · yesterday ' + pct(a.y) : '')) +
+    K('Last-day trx', '৳ ' + bdt((a.ci || 0) + (a.co || 0)), 'CI ৳ ' + bdt(a.ci) + ' (' + n0(a.cic) + ') · CO ৳ ' + bdt(a.co) + ' (' + n0(a.coc) + ')') +
+    K("Today's Target", '৳ ' + n0(a.tt), META.liveDate ? 'today so far ৳ ' + n0(a.td) : '') + K('Needed today', '90%: ৳ ' + n0(a.n90), '100%: ৳ ' + n0(a.n100)) + K('100%+ streak', (a.st || 0) + ' days', a.ss ? fd(a.ss) + ' onward' : '') + K('Monthly target', '৳ ' + bdt(a.t), '') + '</div>' +
+    '<h3 class="sec">PayBill · Electricity bill · Registration · Savings · A2M</h3><div class="grid">' + K('PayBill (MTD)', n0(a.pb), 'last day ' + n0(a.pbl) + ' · LMTD ' + n0(a.pbL)) + K('⚡ Electricity bill (MTD)', n0(a.el), bl) +
+    K('Registration (MTD)', n0(a.rg), 'Youth ' + n0(a.yo)) + K('Savings (new A/C)', n0(a.sv), '৳ ' + n0(a.svv)) + K('A2M', a.a2 ? '৳ ' + bdt(a.a2) : 'not doing', esc(a.a2b || '')) + K('Not doing yet', a.ms && a.ms.length ? esc(a.ms.join(', ')) : 'does all', '') + '</div>' +
+    '<h3 class="sec">B2B · Wallet</h3><div class="grid">' + K('MTD B2B Send', '৳ ' + bdt(a.bs), '') + K('MTD B2B Receive', '৳ ' + bdt(a.br), '') + K('Wallet balance', '৳ ' + bdt(a.bal), '') + K('Active days', n0(a.ad2) + ' / ' + META.passed, '') + '</div>' +
+    '<h3 class="sec">Shop</h3><p class="small">' + (a.loc ? 'Location ' + a.loc.acc + ' m accuracy · last Merchandiser visit ' + fd(a.loc.ld) + ' — ' + esc(a.loc.ls || '') : 'No shop location in the Merchandiser report') + '</p>' +
+    '<h3 class="sec">' + (TEAM ? 'Visit notes, last 30 days' : 'My notes today') + ' (' + notes.length + ')</h3>' + (notes.length ? notes.map(n => '<div class="k"><span>' + (TEAM ? esc(fd(n.date)) + ' ' : '') + esc(n.time) + (TEAM && n.by ? ' · ' + esc(n.by) : '') + ' · ' + esc(n.verdict || '') + (n.dist != null ? ' (' + n.dist + ' m)' : '') + '</span><em>' + NOTE_Q.filter(q => n[q.k] != null && n[q.k] !== '' && !(Array.isArray(n[q.k]) && !n[q.k].length)).map(q => esc(q.h) + ' <b>' + esc(Array.isArray(n[q.k]) ? n[q.k].join(', ') : n[q.k]) + '</b>').join(' · ') + '</em></div>').join('') : '<p class="small">None yet</p>');
+  $('prof').hidden = false; window.scrollTo(0, 0);
+  $('newNote').onclick = () => openForm(a);
+}
+
+/* ---------- GPS ---------- */
+function gpsLine() {
+  const a = cur;
+  if (!GPS) return;
+  if (GPS.err) { $('gpsTxt').textContent = '✖ Location blocked'; $('gpsSub').innerHTML = 'Allow location for this site: iPhone Settings → Privacy → Location Services → Safari/Chrome → <b>While Using</b>, then reload. A note cannot be sent without location.'; return; }
+  const d = a && a.loc ? Math.round(distM(GPS, a.loc)) : null;
+  $('gpsTxt').textContent = d == null ? 'Location found (±' + Math.round(GPS.acc) + ' m)' : d + ' m from the shop' + (d <= 100 ? ' ✔' : d <= 300 ? ' ⚠' : ' ✖');
+  $('gpsSub').textContent = (a && !a.loc ? 'This shop has no saved location — your location will be stored for it. ' : '') + 'Accuracy ±' + Math.round(GPS.acc) + ' m' + (GPS.acc > 150 ? ' — weak, step outside / wait a few seconds' : '');
+}
+function startGps() {
+  if (!navigator.geolocation) { GPS = { err: 'none' }; gpsLine(); return; }
+  if (gpsWatch != null) navigator.geolocation.clearWatch(gpsWatch);
+  gpsWatch = navigator.geolocation.watchPosition(p => { GPS = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, t: p.timestamp }; gpsLine(); }, e => { if (!GPS || GPS.err) { GPS = { err: e.code }; gpsLine(); } }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 });
+}
+function freshFix() {
+  return new Promise(res => {
+    if (GPS && !GPS.err && Date.now() - GPS.t < 120000) return res(GPS);
+    if (!navigator.geolocation) return res(null);
+    navigator.geolocation.getCurrentPosition(p => { GPS = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, t: p.timestamp }; res(GPS); }, () => res(null), { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+  });
+}
+
+/* ---------- note form ---------- */
+function openForm(a) {
+  form = { wallet: a.w };
+  $('fWho').textContent = a.s + ' · ' + a.w;
+  const shown = q => !q.showIf || form[q.showIf[0]] === q.showIf[1];
+  const draw = () => {
+    $('fBody').innerHTML = NOTE_Q.filter(shown).map(q => '<div class="q"><label>' + esc(q.h) + '</label>' +
+      (q.type === 'one' || q.type === 'multi' ? '<div class="chips">' + q.opts.map(o => { const on = q.type === 'one' ? form[q.k] === o : (form[q.k] || []).includes(o); return '<button type="button" data-q="' + q.k + '" data-o="' + esc(o) + '" class="' + (on ? 'on' : '') + '">' + esc(o) + '</button>'; }).join('') + '</div>' + (q.other ? '<input type="search" style="margin-top:8px" data-t="' + q.k + 'Other" placeholder="Something else (type)" value="' + esc(form[q.k + 'Other'] || '') + '">' : '') :
+        q.type === 'num' ? '<input type="number" inputmode="numeric" data-t="' + q.k + '" value="' + esc(form[q.k] == null ? '' : form[q.k]) + '">' : '<textarea rows="2" data-t="' + q.k + '">' + esc(form[q.k] || '') + '</textarea>') + '</div>').join('');
+  };
+  draw(); form._draw = draw; form._shown = shown;
+  $('gpsTxt').textContent = 'Getting location…'; $('gpsSub').textContent = 'Location is saved with the note and checked against the shop.';
+  $('form').hidden = false; window.scrollTo(0, 0); startGps(); gpsLine();
+}
+$('fBody').addEventListener('click', e => {
+  const b = e.target.closest('[data-q]'); if (!b) return; const q = NOTE_Q.find(x => x.k === b.dataset.q), o = b.dataset.o;
+  if (q.type === 'one') form[q.k] = form[q.k] === o ? '' : o; else { const s = new Set(form[q.k] || []); s.has(o) ? s.delete(o) : s.add(o); form[q.k] = [...s]; }
+  form._draw();
+});
+$('fBody').addEventListener('input', e => { const t = e.target.closest('[data-t]'); if (!t) return; const q = NOTE_Q.find(x => x.k === t.dataset.t); form[t.dataset.t] = q && q.type === 'num' ? (t.value === '' ? null : +t.value) : t.value; });
+$('fSave').onclick = async () => {
+  const a = cur, d = new Date(), dso = META.dsos.find(x => x.ra === a.ra) || {};
+  $('fSave').disabled = true; $('fSave').textContent = '📍 Getting location…';
+  const fix = await freshFix();
+  if (!fix) { $('fSave').disabled = false; $('fSave').textContent = '✔ Submit note'; GPS = { err: 1 }; gpsLine(); toast('✖ Location is needed to submit. Allow location and try again.', 7000); return; }
+  const n = { id: 'n' + d.getTime().toString(36) + Math.random().toString(36).slice(2, 5), date: today(), time: d.toTimeString().slice(0, 5), wallet: a.w, shop: a.s, dso: dso.dso || '', dss: dso.dss || '', lat: a.loc ? a.loc.lat : null, lng: a.loc ? a.loc.lng : null,
+    gps: { lat: +fix.lat.toFixed(6), lng: +fix.lng.toFixed(6), acc: Math.round(fix.acc), t: new Date(fix.t).toISOString() } };
+  const answers = [];
+  NOTE_Q.filter(form._shown).forEach(q => { const v = form[q.k]; if (v != null && v !== '' && !(Array.isArray(v) && !v.length)) { n[q.k] = v; answers.push([q.h, v]); } if (q.other && form[q.k + 'Other']) { n[q.k + 'Other'] = form[q.k + 'Other']; answers.push([q.h + ' (Other)', form[q.k + 'Other']]); } });
+  $('fSave').textContent = 'Sending…';
+  try { const r = await api({ action: 'note', token: ME.token, note: n, answers }); n.verdict = r.verdict; n.dist = r.distance; NOTES[n.id] = n; toast('✔ Sent · ' + r.verdict + (r.distance != null ? ' (' + r.distance + ' m)' : ''), 6000); }
+  catch (e) {
+    if (e.message === 'LOGIN') { const q = LS.get('queue') || []; q.push({ note: n, answers }); LS.set('queue', q); NOTES[n.id] = Object.assign({ verdict: '⏳ waiting for login' }, n); }
+    else if (/fetch|network|Load failed/i.test(e.message)) { const q = LS.get('queue') || []; q.push({ note: n, answers }); LS.set('queue', q); NOTES[n.id] = Object.assign({ verdict: '⏳ waiting for internet' }, n); toast('No internet — saved on the phone, will send automatically', 7000); }
+    else { toast('✖ ' + e.message, 7000); $('fSave').disabled = false; $('fSave').textContent = '✔ Submit note'; return; }
+  }
+  $('fSave').disabled = false; $('fSave').textContent = '✔ Submit note';
+  $('form').hidden = true; if (gpsWatch != null) { navigator.geolocation.clearWatch(gpsWatch); gpsWatch = null; } profile(a.w);
+};
+async function flushQueue() {
+  const q = LS.get('queue') || []; if (!q.length || !ME) return;
+  const left = [];
+  for (const it of q) { try { const r = await api({ action: 'note', token: ME.token, note: it.note, answers: it.answers }); NOTES[it.note.id] = Object.assign({}, it.note, { verdict: r.verdict, dist: r.distance }); } catch (e) { left.push(it); } }
+  LS.set('queue', left); if (q.length > left.length) toast('✔ ' + (q.length - left.length) + ' waiting note(s) sent', 5000);
+}
+window.addEventListener('online', flushQueue);
+const nAns = n => NOTE_Q.filter(q => n[q.k] != null && n[q.k] !== '' && !(Array.isArray(n[q.k]) && !n[q.k].length)).map(q => esc(q.h) + ' <b>' + esc(Array.isArray(n[q.k]) ? n[q.k].join(', ') : n[q.k]) + '</b>').join(' · ');
+function renderNotes() {
+  $('note').hidden = true;
+  if (!TEAM) {
+    const t = Object.values(NOTES).filter(n => n.date === today()).sort((a, b) => a.time < b.time ? 1 : -1);
+    $('list').innerHTML = '<div class="k"><span>Today ' + t.length + ' visit notes</span><em>Sent straight to the Google Sheet</em></div>' + (t.length ? t.map(n => '<div class="ag"><span class="small">' + esc(n.time) + '</span><button class="open" data-open="' + esc(n.wallet) + '"><b>' + esc(n.shop) + '</b><small>' + esc(n.wallet) + ' · ' + esc(n.dso) + '</small><small>' + esc(n.verdict || '') + (n.dist != null ? ' · ' + n.dist + ' m from shop' : '') + '</small></button><span></span></div>').join('') : '<div class="empty">No notes today yet</div>');
+    return;
+  }
+  // admin: everyone's notes, filter by person and period
+  const all = Object.values(NOTES), from = nDays ? dayBack(nDays) : today(), ra = $('dso').value;
+  const people = [...new Set(all.map(n => n.by || ''))].filter(Boolean).sort();
+  let t = all.filter(n => (n.date || '') >= from && (!nWho || n.by === nWho) && (!ra || (META && META.dsos.find(d => d.ra === ra) || {}).dso === n.dso)).sort((a, b) => (b.date + b.time) > (a.date + a.time) ? 1 : -1);
+  const cnt = {}; t.forEach(n => cnt[n.by] = (cnt[n.by] || 0) + 1);
+  const ok = t.filter(n => /At shop/.test(n.verdict || '')).length;
+  $('list').innerHTML = '<div class="k"><span>Team notes · ' + t.length + ' visits' + (t.length ? ' · ' + ok + ' at shop' : '') + '</span><em>Only you see everyone\'s notes. Each supervisor sees only their own.</em></div>' +
+    '<div class="seg">' + [[0, 'Today'], [7, '7 days'], [30, '30 days']].map(x => '<button data-nd="' + x[0] + '" class="' + (nDays === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div>' +
+    '<div class="seg"><button data-nw="" class="' + (!nWho ? 'on' : '') + '">Everyone</button>' + people.map(p => '<button data-nw="' + esc(p) + '" class="' + (nWho === p ? 'on' : '') + '">' + esc(p) + ' (' + (cnt[p] || 0) + ')</button>').join('') + '</div>' +
+    (t.length ? t.map(n => '<div class="ag" style="grid-template-columns:minmax(0,1fr)"><button class="open" data-open="' + esc(n.wallet) + '"><b>' + esc(n.shop) + '</b><small>' + esc(fd(n.date)) + ' ' + esc(n.time) + ' · by <b style="display:inline;font-size:13px">' + esc(n.by || '') + '</b> · DSO ' + esc(n.dso || '') + '</small><small>' + esc(n.verdict || '') + (n.dist != null ? ' · ' + n.dist + ' m from shop' : '') + '</small><small>' + nAns(n) + '</small></button></div>').join('') : '<div class="empty">No notes in this period</div>');
+}
+document.addEventListener('click', e => {
+  const o = e.target.closest('[data-open]'); if (o) { profile(o.dataset.open); return; }
+  const c = e.target.closest('[data-close]'); if (c) { $(c.dataset.close).hidden = true; if (c.dataset.close === 'form' && gpsWatch != null) { navigator.geolocation.clearWatch(gpsWatch); gpsWatch = null; } return; }
+  const nd = e.target.closest('[data-nd]'); if (nd) { nDays = +nd.dataset.nd; renderNotes(); return; }
+  const nw = e.target.closest('[data-nw]'); if (nw) { nWho = nw.dataset.nw; renderNotes(); return; }
+  const ts = e.target.closest('[data-tsort]'); if (ts) { LS.set('tsort', ts.dataset.tsort); render(); return; }
+  const bb = e.target.closest('[data-band]'); if (bb) { const k = bb.dataset.band; mode = k === 'close' || mode === k ? 'top' : k; document.querySelectorAll('#mode button').forEach(b => b.classList.toggle('on', b.dataset.m === mode)); render(); if (BL[mode]) $('list').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  const m = e.target.closest('#mode button'); if (m) { mode = m.dataset.m; document.querySelectorAll('#mode button').forEach(b => b.classList.toggle('on', b === m)); render(); if (mode === 'notes' && TEAM) loadMyNotes().then(() => { if (mode === 'notes') renderNotes(); }); }
+});
+document.addEventListener('change', e => { const s = e.target.closest('[data-sel]'); if (!s) return; const a = Object.values(AG).flat().find(x => x.w === s.dataset.sel); if (s.checked) { if (Object.keys(sel).length >= 10) { s.checked = false; toast('Max 10 shops per route'); return; } sel[a.w] = a.loc; } else delete sel[a.w]; updRoute(); });
+$('dso').onchange = () => { LS.set('dso', $('dso').value); sel = {}; render(); };
+$('q').oninput = () => render();
+$('menuBtn').onclick = () => { $('acct').innerHTML = ME ? 'Logged in as <b>' + esc(ME.user) + '</b>' + (ME.role === 'admin' ? ' (all DSOs)' : ' · ' + esc(ME.dss) + ' (own DSOs only)') + '<br>Data: ' + (META ? fd(META.date) : '–') : ''; const q = LS.get('queue') || []; $('qInfo').textContent = q.length ? '⏳ ' + q.length + ' note(s) waiting for internet' : ''; $('menu').hidden = false; };
+$('reload').onclick = () => { $('menu').hidden = true; loadData(); };
+ME = LS.get('me');
+if (!API() || !ME || ME.exp < Date.now()) showLogin(); else { const c = LS.get('data'); if (c) { setData(c); sub(); fillDso(); render(); } loadData(); }
+
+}
+</script>
+</body>
+</html>
