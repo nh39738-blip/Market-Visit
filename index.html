@@ -37,7 +37,7 @@ select,input[type=search],input[type=number],textarea{width:100%;min-height:46px
   <p id="sub">Loading data…</p>
   <div class="ctl">
     <select id="dso" aria-label="DSO"></select>
-    <div class="seg" id="mode"><button data-m="top" class="on">Top 20</button><button data-m="bottom">Bottom 10</button><button data-m="all">All</button><button data-m="noloc">No location</button><button data-m="notes">My notes today</button></div>
+    <div class="seg" id="mode"><button data-m="top" class="on">Top 50</button><button data-m="bottom">Bottom 10</button><button data-m="all">All</button><button data-m="noloc">No location</button><button data-m="notes">My notes today</button></div>
     <input type="search" id="q" placeholder="Wallet, shop or market name">
   </div>
 </div></header>
@@ -61,6 +61,30 @@ select,input[type=search],input[type=number],textarea{width:100%;min-height:46px
 </style>
 <style>
 #sum{margin-top:14px}
+.vt{width:100%;border-collapse:collapse;font-size:13px;margin-top:4px}
+.vt th,.vt td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.vt th{font-weight:600;color:var(--mut);font-size:12px;white-space:normal}
+.vt td:first-child,.vt th:first-child{text-align:left}
+.vt tr.tt td{font-weight:700}
+.fnd{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;margin-top:6px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;cursor:pointer;font-size:14px}
+.fnd.on{border-color:var(--ink)}
+.fl{display:grid;gap:6px;padding:6px 0 4px 10px}
+.fl .open{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card)}
+.fl small{display:block;color:var(--mut);font-size:12px}
+.lv{display:inline-block!important;margin-top:3px;padding:1px 8px;border-radius:999px;font-size:12px!important;font-weight:600}
+.lv-g{background:color-mix(in srgb,var(--good) 14%,transparent);color:var(--good)!important}
+.lv-y{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)!important}
+.lv-r{background:color-mix(in srgb,var(--bad) 13%,transparent);color:var(--bad)!important}
+.stale{background:color-mix(in srgb,var(--warn) 22%,var(--card));color:var(--warn);border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);border-radius:12px;padding:10px 12px;margin-bottom:10px;font-weight:600;font-size:14px}
+.btn.wa{width:100%;margin:8px 0 2px;background:#1f9d55;border-color:#1f9d55;color:#fff}
+.fli{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}
+.fli.dn .open b{text-decoration:line-through;color:var(--mut)}
+.dbtn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 10px;font-weight:700;cursor:pointer;white-space:nowrap}
+.lnk{border:0;background:none;padding:0;font:inherit;font-weight:700;color:light-dark(#1f5fa8,#8cc0f5);cursor:pointer}
+.lnk.bad{color:var(--bad)}
+.susl{display:grid;gap:6px;margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:12px}
+.susl .open{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);text-align:left}
+.susl small{display:block;color:var(--mut);font-size:12px}
 .sm{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
 .sm h2{font-size:15px;font-weight:700;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .sm h2 small{font-weight:400;color:var(--mut);font-size:12px}
@@ -183,6 +207,20 @@ const toast = (m, ms) => { const t = $('toast'); t.textContent = m; t.style.disp
 const band = p => p >= 1 ? '100%+' : p >= .9 ? '90–99%' : p >= .8 ? '80–89%' : p >= .7 ? '70–79%' : '<70%';
 
 let META = null, AG = {}, NOTES = {}, mode = 'top', sel = {}, cur = null, form = {}, ME = null, GPS = null, gpsWatch = null;
+const ALLV = () => ME && (ME.role === 'admin' || ME.role === 'manager'), VIEWONLY = () => ME && ME.role === 'manager';
+// New features: 'admin' = only the admin login sees it; change to 'all' to show it to supervisors too.
+const FEAT = { stale: 'admin', lastVisit: 'admin', coverage: 'admin', done: 'admin', suspicious: 'admin', waSend: 'admin' };
+const on = f => !!ME && (ME.role === 'admin' || (FEAT[f] === 'all' && ME.role === 'dss'));
+let DONE = {}, nCov = '', nSus = '';
+const dDiff = (a, b) => Math.round((new Date(a + 'T00:00:00Z') - new Date(b + 'T00:00:00Z')) / 864e5);
+function lastVisitMap() { const m = {}; Object.values(NOTES).forEach(n => { if (n.wallet && (!m[n.wallet] || n.date > m[n.wallet])) m[n.wallet] = n.date; }); return m; }
+let LVM = {};
+function lvLine(a) {
+  if (!on('lastVisit')) return '';
+  const d = LVM[a.w]; if (!d) return '<small class="lv lv-r">📅 No visit in 30 days</small>';
+  const k = dDiff(today(), d), c = k <= 7 ? 'lv-g' : 'lv-y';
+  return '<small class="lv ' + c + '">📅 ' + (k <= 0 ? 'Visited today' : k === 1 ? 'Visited yesterday' : 'Last visit ' + k + ' days ago') + '</small>';
+}
 const LS = { get(k) { try { return JSON.parse(localStorage.getItem('fv.' + k) || 'null'); } catch (e) { return null; } }, set(k, v) { try { if (v == null) localStorage.removeItem('fv.' + k); else localStorage.setItem('fv.' + k, JSON.stringify(v)); } catch (e) {} } };
 // connection: the shared link carries the Apps Script URL after "#api="
 (function () { const m = /[#&]api=([^&]+)/.exec(location.hash); if (m) { LS.set('api', decodeURIComponent(m[1])); history.replaceState(null, '', location.pathname); } })();
@@ -224,11 +262,11 @@ async function loadData() {
   catch (e) { const c = LS.get('data'); if (c && e.message !== 'LOGIN') { setData(c); toast('Offline — showing saved data', 5000); } else if (e.message !== 'LOGIN') toast('✖ ' + e.message, 6000); }
   sub(); fillDso(); render(); flushQueue();
 }
-let TEAM = false, nDays = 0, nWho = '';
+let TEAM = false, nDays = 0, nWho = '', nFind = -1;
 const dayBack = k => { const d = new Date(); d.setDate(d.getDate() - k); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-async function loadMyNotes() { const adm = ME && ME.role === 'admin'; try { const r = await api({ action: 'myNotes', token: ME.token, since: adm ? dayBack(30) : today(), all: adm }); TEAM = !!r.team; NOTES = {}; r.notes.forEach(n => NOTES[n.id] = n); } catch (e) {}
-  const mb = document.querySelector('#mode [data-m="notes"]'); if (mb) mb.textContent = TEAM ? 'Team notes' : 'My notes today'; (LS.get('queue') || []).forEach(q => NOTES[q.note.id] = Object.assign({ verdict: '⏳ waiting for internet' }, q.note)); }
-function sub() { $('sub').textContent = META ? (ME ? (ME.role === 'admin' ? 'All DSOs' : ME.dss) + ' · ' : '') + 'data ' + fd(META.date) + ' · day ' + META.passed + '/' + META.days + (META.liveDate ? ' · today = ' + fd(META.liveDate) : '') : (ME ? (ME.role === 'admin' ? 'All DSOs' : ME.dss) + ' · ' : '') + 'No data in the Google Sheet yet — send it from the laptop dashboard'; }
+async function loadMyNotes() { const adm = ME && ME.role === 'admin'; if (VIEWONLY()) { NOTES = {}; TEAM = false; const mb0 = document.querySelector('#mode [data-m="notes"]'); if (mb0) mb0.hidden = true; if (mode === 'notes') mode = 'top'; return; } try { const r = await api({ action: 'myNotes', token: ME.token, since: adm ? [dayBack(30), today().slice(0, 8) + '01'].sort()[0] : today(), all: adm }); TEAM = !!r.team; DONE = {}; (r.done || []).forEach(x => DONE[x.key] = x); NOTES = {}; r.notes.forEach(n => NOTES[n.id] = n); } catch (e) {}
+  const mb = document.querySelector('#mode [data-m="notes"]'); if (mb) { mb.textContent = TEAM ? 'Team notes' : 'My notes today'; mb.hidden = VIEWONLY(); } (LS.get('queue') || []).forEach(q => NOTES[q.note.id] = Object.assign({ verdict: '⏳ waiting for internet' }, q.note)); }
+function sub() { $('sub').textContent = META ? (ME ? (ME.role === 'admin' ? 'All DSOs' : ME.role === 'manager' ? 'All DSOs · view only' : ME.dss) + ' · ' : '') + 'data ' + fd(META.date) + ' · day ' + META.passed + '/' + META.days + (META.liveDate ? ' · today = ' + fd(META.liveDate) : '') : (ME ? (ME.role === 'admin' ? 'All DSOs' : ME.dss) + ' · ' : '') + 'No data in the Google Sheet yet — send it from the laptop dashboard'; }
 function fillDso() {
   const s = $('dso'), keep = s.value || LS.get('dso') || '';
   const ds = META ? META.dsos.slice().sort((a, b) => a.dso < b.dso ? -1 : 1) : [];
@@ -245,8 +283,15 @@ function renderSum() {
   const t = (k, cls, lo, hi) => { const n = A.filter(BL[k][1]).length, ny = A.filter(a => yB(a, lo, hi)).length, df = n - ny;
     return '<button class="tile ' + cls + (mode === k ? ' on' : '') + '" data-band="' + k + '"><span>' + BL[k][0] + '</span><strong>' + n + '</strong><em>' + (hasY ? (df === 0 ? 'same as yday' : (df > 0 ? '▲ ' : '▼ ') + Math.abs(df) + ' vs yday') : '&nbsp;') + '</em></button>'; };
   const dr = A.filter(BL.drop[1]).length;
-  S.innerHTML = '<div class="sm"><h2>' + (d ? esc(d.dso) : ME.role === 'admin' ? 'All DSOs' : 'All my DSOs') + ' <small>' + A.length + ' agents · MTD% on ' + fd(META.date) + '</small></h2><div class="tiles">' + t('b100', 't-good', 1, 9e9) + t('b90', 't-blue', .9, 1) + t('b80', 't-warn', .8, .9) + '</div>' +
+  const old = on('stale') && META.date ? dDiff(today(), META.date) : 0;
+  S.innerHTML = (old > 1 ? '<div class="stale">⚠ Data is from ' + fd(META.date) + ' — ' + old + ' days old. Send today\'s data from the laptop (☁ Send to phone app).</div>' : '') + '<div class="sm"><h2>' + (d ? esc(d.dso) : ALLV() ? 'All DSOs' : 'All my DSOs') + ' <small>' + A.length + ' agents · MTD% on ' + fd(META.date) + '</small></h2><div class="tiles">' + t('b100', 't-good', 1, 9e9) + t('b90', 't-blue', .9, 1) + t('b80', 't-warn', .8, .9) + '</div>' +
     (hasY ? '<button class="fall' + (mode === 'drop' ? ' on' : '') + '" data-band="drop"><span>▼ Fell below 100% since yesterday</span><span>' + dr + ' ›</span></button>' : '') + '</div>';
+}
+function waUrl(A, ra) {
+  const dn = r => { const x = META.dsos.find(d => d.ra === r); return x ? x.dso : ''; };
+  const lines = A.slice(0, 40).map((a, i) => (i + 1) + '. ' + a.s + ' ' + a.w + (ra ? '' : ' (DSO ' + dn(a.ra) + ')') + ' · ' + (mode === 'drop' && a.y != null ? pct(a.y) + ' → ' : '') + pct(a.p) + ' · need ৳' + n0(a.n100) + ' today');
+  const txt = BL[mode][0] + ' — ' + (ra ? dn(ra) : ME.role === 'admin' ? 'all DSOs' : ME.dss) + ' (data ' + fd(META.date) + ')\n' + lines.join('\n') + (A.length > 40 ? '\n… and ' + (A.length - 40) + ' more' : '') + '\nPlease visit today.';
+  return 'https://wa.me/?text=' + encodeURIComponent(txt);
 }
 function renderBand() {
   const L = $('list'), q = $('q').value.trim().toLowerCase(), ra = $('dso').value;
@@ -254,15 +299,16 @@ function renderBand() {
   let A = scopeAg().filter(BL[mode][1]).filter(a => !q || (a.w + ' ' + a.s + ' ' + a.ad).toLowerCase().includes(q));
   A = mode === 'drop' ? A.sort((a, b) => b.y - a.y) : A.sort((a, b) => mode === 'b100' ? b.p - a.p : b.p - a.p);
   const dn = r => { const x = META.dsos.find(d => d.ra === r); return x ? x.dso : ''; };
-  L.innerHTML = '<div class="lh"><span>' + BL[mode][0] + ' · ' + A.length + '</span><button data-band="close">✕ Close</button></div>' + (A.length ? A.map(a => '<div class="ag">' + (a.loc ? '<input type="checkbox" aria-label="Add to route" data-sel="' + esc(a.w) + '"' + (sel[a.w] ? ' checked' : '') + '>' : '<span class="small">–</span>') +
-    '<button class="open" data-open="' + esc(a.w) + '"><b>' + esc(a.s) + '</b><small>' + esc(a.w) + (ra ? '' : ' · DSO ' + esc(dn(a.ra))) + ' · ' + esc(a.ad) + '</small><small>MTD ৳ ' + bdt(a.m) + ' · LMTD ' + (a.l == null ? '–' : '৳ ' + bdt(a.l)) + ' ' + gTxt(a.g) + '</small><small>Needed today for 100% ৳ ' + n0(a.n100) + (mode === 'drop' ? ' · yesterday ' + pct(a.y) : '') + '</small></button>' + pill(a.p) + '</div>').join('') : '<div class="empty">None</div>');
+  L.innerHTML = '<div class="lh"><span>' + BL[mode][0] + ' · ' + A.length + '</span><button data-band="close">✕ Close</button></div>' + (on('waSend') && A.length ? '<a class="btn wa" target="_blank" rel="noopener" href="' + waUrl(A, ra) + '">💬 Send this list on WhatsApp</a>' : '') + (A.length ? A.map(a => '<div class="ag">' + (a.loc ? '<input type="checkbox" aria-label="Add to route" data-sel="' + esc(a.w) + '"' + (sel[a.w] ? ' checked' : '') + '>' : '<span class="small">–</span>') +
+    '<button class="open" data-open="' + esc(a.w) + '"><b>' + esc(a.s) + '</b><small>' + esc(a.w) + (ra ? '' : ' · DSO ' + esc(dn(a.ra))) + ' · ' + esc(a.ad) + '</small><small>MTD ৳ ' + bdt(a.m) + ' · LMTD ' + (a.l == null ? '–' : '৳ ' + bdt(a.l)) + ' ' + gTxt(a.g) + '</small><small>Needed today for 100% ৳ ' + n0(a.n100) + (mode === 'drop' ? ' · yesterday ' + pct(a.y) : '') + '</small>' + lvLine(a) + '</button>' + pill(a.p) + '</div>').join('') : '<div class="empty">None</div>');
   updRoute();
 }
 async function render() {
   const ra = $('dso').value, q = $('q').value.trim().toLowerCase(), L = $('list'), N = $('note');
   $('route').hidden = true;
+  LVM = on('lastVisit') ? lastVisitMap() : {};
   renderSum();
-  const tb = document.querySelector('#mode [data-m="top"]'); if (tb) tb.textContent = ra ? 'Top 10' : 'Top 20';
+  const tb = document.querySelector('#mode [data-m="top"]'); if (tb) tb.textContent = ra ? 'Top 10' : 'Top 50';
   if (BL[mode]) return renderBand();
   if (mode === 'notes') return renderNotes();
   if (!META) { L.innerHTML = ''; N.hidden = false; N.textContent = ME ? 'No data yet.' : ''; return; }
@@ -270,14 +316,14 @@ async function render() {
   N.hidden = true;
   let A = (ra ? (AG[ra] || []) : Object.values(AG).flat()).filter(a => !q || (a.w + ' ' + a.s + ' ' + a.ad).toLowerCase().includes(q));
   const home = !ra && mode === 'top', tsort = LS.get('tsort') || 'm';
-  if (mode === 'top') A = ra ? A.slice().sort((a, b) => b.p - a.p).slice(0, 10) : A.slice().sort((a, b) => (b[tsort] || 0) - (a[tsort] || 0)).slice(0, 20);
+  if (mode === 'top') A = ra ? A.slice().sort((a, b) => b.p - a.p).slice(0, 10) : A.slice().sort((a, b) => (b[tsort] || 0) - (a[tsort] || 0)).slice(0, 50);
   else if (mode === 'bottom') A = A.filter(a => a.t > 0).sort((a, b) => a.p - b.p).slice(0, 10);
   else if (mode === 'noloc') A = A.filter(a => !a.loc);
   else A = A.slice().sort((a, b) => b.p - a.p);
   const dn = r => { const x = META.dsos.find(d => d.ra === r); return x ? x.dso : ''; };
-  const hd = home ? '<div class="lh"><span>Top 20 · ' + (ME && ME.role === 'admin' ? 'whole distribution' : 'all my DSOs') + '</span></div><div class="seg" style="margin:6px 0 2px"><span class="small" style="align-self:center">Sort by</span><button data-tsort="m" class="' + (tsort === 'm' ? 'on' : '') + '">MTD transaction</button><button data-tsort="p" class="' + (tsort === 'p' ? 'on' : '') + '">MTD %</button></div>' : '';
+  const hd = home ? '<div class="lh"><span>Top 50 · ' + (ALLV() ? 'whole distribution' : 'all my DSOs') + '</span></div><div class="seg" style="margin:6px 0 2px"><span class="small" style="align-self:center">Sort by</span><button data-tsort="m" class="' + (tsort === 'm' ? 'on' : '') + '">MTD transaction</button><button data-tsort="p" class="' + (tsort === 'p' ? 'on' : '') + '">MTD %</button></div>' : '';
   L.innerHTML = hd + (A.length ? A.map((a, i) => '<div class="ag">' + (a.loc ? '<input type="checkbox" aria-label="Add to route" data-sel="' + esc(a.w) + '"' + (sel[a.w] ? ' checked' : '') + '>' : '<span class="small">–</span>') +
-    '<button class="open" data-open="' + esc(a.w) + '"><b>' + (home ? '#' + (i + 1) + ' ' : '') + esc(a.s) + '</b><small>' + esc(a.w) + (ra ? '' : ' · DSO ' + esc(dn(a.ra))) + ' · ' + esc(a.ad) + '</small><small>MTD ৳ ' + bdt(a.m) + ' · LMTD ' + (a.l == null ? '–' : '৳ ' + bdt(a.l)) + ' ' + gTxt(a.g) + '</small><small>Needed today for 100% ৳ ' + n0(a.n100) + (a.st ? ' · 🔥 ' + a.st + ' days 100%+' : '') + '</small></button>' + pill(a.p) + '</div>').join('') : '<div class="empty">None</div>');
+    '<button class="open" data-open="' + esc(a.w) + '"><b>' + (home ? '#' + (i + 1) + ' ' : '') + esc(a.s) + '</b><small>' + esc(a.w) + (ra ? '' : ' · DSO ' + esc(dn(a.ra))) + ' · ' + esc(a.ad) + '</small><small>MTD ৳ ' + bdt(a.m) + ' · LMTD ' + (a.l == null ? '–' : '৳ ' + bdt(a.l)) + ' ' + gTxt(a.g) + '</small><small>Needed today for 100% ৳ ' + n0(a.n100) + (a.st ? ' · 🔥 ' + a.st + ' days 100%+' : '') + '</small>' + lvLine(a) + '</button>' + pill(a.p) + '</div>').join('') : '<div class="empty">None</div>');
   updRoute();
 }
 function updRoute() {
@@ -293,7 +339,7 @@ function profile(w) {
   $('pBody').innerHTML = '<p class="small">' + esc(a.w) + ' · ' + esc(a.c) + ' · ' + esc(a.th) + '<br>' + esc(a.ad) + '</p>' +
     '<div class="acts">' + (a.loc ? '<a class="btn pri" target="_blank" rel="noopener" href="' + dirUrl(a.loc) + '">📍 Path</a>' : '<span class="btn" aria-disabled="true">📍 none</span>') +
     '<a class="btn" href="tel:+' + intl(a.w) + '">📞 Call</a><a class="btn" target="_blank" rel="noopener" href="https://wa.me/' + intl(a.w) + '">💬 WhatsApp</a></div>' +
-    '<button class="btn pri" style="width:100%" id="newNote">📝 Write visit note</button>' +
+    (VIEWONLY() ? '' : '<button class="btn pri" style="width:100%" id="newNote">📝 Write visit note</button>') +
     '<h3 class="sec">Transaction</h3><div class="grid">' + K('MTD (' + fd(META.date) + ')', '৳ ' + bdt(a.m), 'MTD target ৳ ' + bdt(a.mt)) + K('LMTD (' + fd(prevSame(META.date)) + ')', a.l == null ? '–' : '৳ ' + bdt(a.l), 'same day last month') + K('Growth vs LMTD', a.g == null ? '–' : gTxt(a.g), a.l != null ? (a.m - a.l >= 0 ? '+' : '−') + '৳ ' + bdt(Math.abs(a.m - a.l)) : '') + K('MTD%', pill(a.p), band(a.p) + (a.y != null ? ' · yesterday ' + pct(a.y) : '')) +
     K('Last-day trx', '৳ ' + bdt((a.ci || 0) + (a.co || 0)), 'CI ৳ ' + bdt(a.ci) + ' (' + n0(a.cic) + ') · CO ৳ ' + bdt(a.co) + ' (' + n0(a.coc) + ')') +
     K("Today's Target", '৳ ' + n0(a.tt), META.liveDate ? 'today so far ৳ ' + n0(a.td) : '') + K('Needed today', '90%: ৳ ' + n0(a.n90), '100%: ৳ ' + n0(a.n100)) + K('100%+ streak', (a.st || 0) + ' days', a.ss ? fd(a.ss) + ' onward' : '') + K('Monthly target', '৳ ' + bdt(a.t), '') + '</div>' +
@@ -301,9 +347,9 @@ function profile(w) {
     K('Registration (MTD)', n0(a.rg), 'Youth ' + n0(a.yo)) + K('Savings (new A/C)', n0(a.sv), '৳ ' + n0(a.svv)) + K('A2M', a.a2 ? '৳ ' + bdt(a.a2) : 'not doing', esc(a.a2b || '')) + K('Not doing yet', a.ms && a.ms.length ? esc(a.ms.join(', ')) : 'does all', '') + '</div>' +
     '<h3 class="sec">B2B · Wallet</h3><div class="grid">' + K('MTD B2B Send', '৳ ' + bdt(a.bs), '') + K('MTD B2B Receive', '৳ ' + bdt(a.br), '') + K('Wallet balance', '৳ ' + bdt(a.bal), '') + K('Active days', n0(a.ad2) + ' / ' + META.passed, '') + '</div>' +
     '<h3 class="sec">Shop</h3><p class="small">' + (a.loc ? 'Location ' + a.loc.acc + ' m accuracy · last Merchandiser visit ' + fd(a.loc.ld) + ' — ' + esc(a.loc.ls || '') : 'No shop location in the Merchandiser report') + '</p>' +
-    '<h3 class="sec">' + (TEAM ? 'Visit notes, last 30 days' : 'My notes today') + ' (' + notes.length + ')</h3>' + (notes.length ? notes.map(n => '<div class="k"><span>' + (TEAM ? esc(fd(n.date)) + ' ' : '') + esc(n.time) + (TEAM && n.by ? ' · ' + esc(n.by) : '') + ' · ' + esc(n.verdict || '') + (n.dist != null ? ' (' + n.dist + ' m)' : '') + '</span><em>' + NOTE_Q.filter(q => n[q.k] != null && n[q.k] !== '' && !(Array.isArray(n[q.k]) && !n[q.k].length)).map(q => esc(q.h) + ' <b>' + esc(Array.isArray(n[q.k]) ? n[q.k].join(', ') : n[q.k]) + '</b>').join(' · ') + '</em></div>').join('') : '<p class="small">None yet</p>');
+    (VIEWONLY() ? '' : '<h3 class="sec">' + (TEAM ? 'Visit notes, last 30 days' : 'My notes today') + ' (' + notes.length + ')</h3>' + (notes.length ? notes.map(n => '<div class="k"><span>' + (TEAM ? esc(fd(n.date)) + ' ' : '') + esc(n.time) + (TEAM && n.by ? ' · ' + esc(n.by) : '') + ' · ' + esc(n.verdict || '') + (n.dist != null ? ' (' + n.dist + ' m)' : '') + '</span><em>' + NOTE_Q.filter(q => n[q.k] != null && n[q.k] !== '' && !(Array.isArray(n[q.k]) && !n[q.k].length)).map(q => esc(q.h) + ' <b>' + esc(Array.isArray(n[q.k]) ? n[q.k].join(', ') : n[q.k]) + '</b>').join(' · ') + '</em></div>').join('') : '<p class="small">None yet</p>'));
   $('prof').hidden = false; window.scrollTo(0, 0);
-  $('newNote').onclick = () => openForm(a);
+  if ($('newNote')) $('newNote').onclick = () => openForm(a);
 }
 
 /* ---------- GPS ---------- */
@@ -382,22 +428,78 @@ function renderNotes() {
     $('list').innerHTML = '<div class="k"><span>Today ' + t.length + ' visit notes</span><em>Sent straight to the Google Sheet</em></div>' + (t.length ? t.map(n => '<div class="ag"><span class="small">' + esc(n.time) + '</span><button class="open" data-open="' + esc(n.wallet) + '"><b>' + esc(n.shop) + '</b><small>' + esc(n.wallet) + ' · ' + esc(n.dso) + '</small><small>' + esc(n.verdict || '') + (n.dist != null ? ' · ' + n.dist + ' m from shop' : '') + '</small></button><span></span></div>').join('') : '<div class="empty">No notes today yet</div>');
     return;
   }
-  // admin: everyone's notes, filter by person and period
-  const all = Object.values(NOTES), from = nDays ? dayBack(nDays) : today(), ra = $('dso').value;
+  // admin: everyone's notes, filter by person and period, with the same summary as the dashboard
+  const all = Object.values(NOTES), from = nDays ? dayBack(nDays) : today(), ra = $('dso').value, dsoName = ra && META ? (META.dsos.find(d => d.ra === ra) || {}).dso : '';
   const people = [...new Set(all.map(n => n.by || ''))].filter(Boolean).sort();
-  let t = all.filter(n => (n.date || '') >= from && (!nWho || n.by === nWho) && (!ra || (META && META.dsos.find(d => d.ra === ra) || {}).dso === n.dso)).sort((a, b) => (b.date + b.time) > (a.date + a.time) ? 1 : -1);
-  const cnt = {}; t.forEach(n => cnt[n.by] = (cnt[n.by] || 0) + 1);
-  const ok = t.filter(n => /At shop/.test(n.verdict || '')).length;
-  $('list').innerHTML = '<div class="k"><span>Team notes · ' + t.length + ' visits' + (t.length ? ' · ' + ok + ' at shop' : '') + '</span><em>Only you see everyone\'s notes. Each supervisor sees only their own.</em></div>' +
+  const inP = all.filter(n => (n.date || '') >= from && (!dsoName || n.dso === dsoName));
+  let t = inP.filter(n => !nWho || n.by === nWho).sort((a, b) => (b.date + b.time) > (a.date + a.time) ? 1 : -1);
+  const cnt = {}; inP.forEach(n => cnt[n.by] = (cnt[n.by] || 0) + 1);
+  const V = n => { const v = n.verdict || ''; return /At shop/.test(v) ? 'ok' : /Near/.test(v) ? 'near' : /Not at shop/.test(v) ? 'bad' : 'na'; };
+  // suspicious visits: 3+ different shops sent from the same spot within 10 minutes, or 3+ notes with identical answers on one day
+  const SUS = {}, tm = n => { const x = (n.time || '0:0').split(':'); return +x[0] * 60 + +x[1]; };
+  if (on('suspicious')) {
+    inP.forEach(n => { if (!n.gps || n.gps.lat == null) return; const near = inP.filter(m => m.by === n.by && m.date === n.date && m.gps && m.gps.lat != null && Math.abs(tm(m) - tm(n)) <= 10 && distM(m.gps, n.gps) <= 50); const w = new Set(near.map(m => m.wallet)); if (w.size >= 3) (SUS[n.id] = SUS[n.id] || []).push(w.size + ' shops sent from the same spot within 10 min'); });
+    const sig = n => JSON.stringify(NOTE_Q.map(q => n[q.k] == null ? '' : n[q.k])), grp = {};
+    inP.forEach(n => { if (NOTE_Q.filter(q => n[q.k] != null && n[q.k] !== '').length < 3) return; const k = n.by + '|' + n.date + '|' + sig(n); (grp[k] = grp[k] || []).push(n); });
+    Object.values(grp).forEach(g => { if (g.length >= 3 && new Set(g.map(n => n.wallet)).size >= 3) g.forEach(n => (SUS[n.id] = SUS[n.id] || []).push('same answers on ' + g.length + ' notes this day')); });
+  }
+  // verification per person
+  const per = {}; inP.forEach(n => { const p = per[n.by || '?'] = per[n.by || '?'] || { n: 0, ok: 0, near: 0, bad: 0, na: 0 }; p.n++; p[V(n)]++; if (SUS[n.id]) p.sus = (p.sus || 0) + 1; });
+  const tot = { n: 0, ok: 0, near: 0, bad: 0, na: 0 }; Object.values(per).forEach(p => Object.keys(tot).forEach(k => tot[k] += p[k]));
+  const rate = p => p.n - p.na ? Math.round(p.ok / (p.n - p.na) * 100) + '%' : '–';
+  const vt = '<table class="vt"><tr><th>Person</th><th>Visits</th><th>✔ At shop</th><th>⚠ Near</th><th>✖ Not</th><th>? No GPS / no shop loc</th><th>At-shop rate</th>' + (on('suspicious') ? '<th>⚠ Suspicious</th>' : '') + '</tr>' +
+    Object.keys(per).sort().map(k => { const p = per[k]; return '<tr><td>' + esc(k) + '</td><td>' + p.n + '</td><td>' + p.ok + '</td><td>' + p.near + '</td><td style="color:var(--bad)">' + p.bad + '</td><td>' + p.na + '</td><td><b>' + rate(p) + '</b></td>' + (on('suspicious') ? '<td>' + (p.sus ? '<button class="lnk bad" data-sus="' + esc(k) + '">' + p.sus + ' ›</button>' : '0') + '</td>' : '') + '</tr>'; }).join('') +
+    '<tr class="tt"><td>Total</td><td>' + tot.n + '</td><td>' + tot.ok + '</td><td>' + tot.near + '</td><td>' + tot.bad + '</td><td>' + tot.na + '</td><td>' + rate(tot) + '</td>' + (on('suspicious') ? '<td>' + Object.keys(SUS).length + '</td>' : '') + '</tr></table>' +
+    (nSus ? '<div class="susl"><b>⚠ ' + esc(nSus) + ' — suspicious notes</b>' + inP.filter(n => n.by === nSus && SUS[n.id]).sort((x, y) => (x.date + x.time) < (y.date + y.time) ? -1 : 1).map(n => '<button class="open" data-open="' + esc(n.wallet) + '"><b>' + esc(n.shop) + '</b><small>' + esc(fd(n.date)) + ' ' + esc(n.time) + ' · DSO ' + esc(n.dso || '') + ' · ' + esc(n.verdict || '') + '</small><small style="color:var(--bad)">' + esc([...new Set(SUS[n.id])].join(' · ')) + '</small></button>').join('') + '<small>Only a flag for you to check — nothing is blocked.</small></div>' : '');
+  const covHtml = () => {
+    const ms = today().slice(0, 8) + '01', sup = [...new Set(META.dsos.map(d => d.dss).filter(x => x && x !== 'No DSS'))].sort(), allA = Object.values(AG).flat();
+    const rows = sup.map(s => { const top = allA.filter(a => a.dss === s).sort((x, y) => y.m - x.m).slice(0, 50), vis = new Set(all.filter(n => n.by === s && n.date >= ms).map(n => n.wallet)), not = top.filter(a => !vis.has(a.w)); return { s, n: top.length, v: top.length - not.length, not }; });
+    const c = r => r.n ? Math.round(r.v / r.n * 100) : 0, cl = x => x >= 80 ? 'good' : x >= 60 ? 'warn' : 'bad';
+    const sel = rows.find(r => r.s === nCov);
+    return '<h3 class="sec">Top 50 visit coverage · ' + MON[+ms.slice(5, 7) - 1] + '</h3><p class="small" style="margin:0">Of each supervisor\'s own Top 50 agents (by MTD transaction), how many they visited this month</p><div style="overflow-x:auto"><table class="vt"><tr><th>Supervisor</th><th>Top 50</th><th>Visited</th><th>Not yet</th><th>Coverage</th></tr>' +
+      rows.map(r => '<tr><td>' + esc(r.s) + '</td><td>' + r.n + '</td><td>' + r.v + '</td><td>' + (r.not.length ? '<button class="lnk" data-cov="' + esc(r.s) + '">' + r.not.length + ' ›</button>' : '0') + '</td><td><span class="pill p-' + cl(c(r)) + '">' + c(r) + '%</span></td></tr>').join('') + '</table></div>' +
+      (sel ? '<div class="susl"><b>Not yet visited this month · ' + esc(sel.s) + ' (' + sel.not.length + ')</b>' + sel.not.map((a, i) => '<button class="open" data-open="' + esc(a.w) + '"><b>#' + (i + 1) + ' ' + esc(a.s) + '</b><small>DSO ' + esc((META.dsos.find(d => d.ra === a.ra) || {}).dso || '') + ' · MTD ৳ ' + bdt(a.m) + ' · ' + pct(a.p) + '</small>' + lvLine(a) + '</button>').join('') + '</div>' : '');
+  };
+  // findings: latest note per agent (same rules as the dashboard's Market Insights)
+  const latest = {}; t.forEach(n => { const c = latest[n.wallet]; if (!c || (n.date + n.time) > (c.date + c.time)) latest[n.wallet] = n; });
+  const AM = {}; Object.values(AG).flat().forEach(a => AM[a.w] = a);
+  const L = Object.values(latest).map(n => Object.assign({}, n, { _a: AM[n.wallet] || {} }));
+  const proj = a => META && META.passed ? (a.m || 0) / META.passed * META.days : 0, oth = n => (+n.nagad || 0) + (+n.rocket || 0) + (+n.upay || 0) + (+n.otherMfs || 0);
+  const F = [
+    ['trade', '📄', 'No trade letter', n => n.trade === 'No'],
+    ['campaign', '📣', 'Not / partly aware of current campaign', n => n.campaign === 'No' || n.campaign === 'Partly'],
+    ['service', '😟', 'Not getting proper service', n => n.service === 'No' || n.service === 'Average'],
+    ['risk', '🚨', 'Unhappy with service + transaction below LMTD', n => (n.service === 'No' || n.service === 'Average') && n._a.g != null && n._a.g < 0],
+    ['pressure', '⚠', 'Complaints about pressure on parameters', n => n.pressure === 'Yes'],
+    ['elec', '⚡', 'Takes electricity bills, but none in our PayBill this month', n => n.elec === 'Yes' && !(n._a.el > 0)],
+    ['elecProb', '🔌', 'Problems paying electricity bills', n => Array.isArray(n.elecProb) && n.elecProb.some(p => p !== 'No problem') || !!n.elecProbOther],
+    ['reg', '🧾', 'Registration customers come, but no registration this month', n => n.regCust === 'Yes' && !(n._a.rg > 0)],
+    ['bill', '💡', 'Bill customers come, but no PayBill this month', n => n.billCust === 'Yes' && !(n._a.pb > 0)],
+    ['svc3', '🔁', 'Needs service 3+ times a day', n => n.svcFreq === '3' || n.svcFreq === '4+'],
+    ['other', '📈', 'More transactions on other MFS than on ours', n => oth(n) > proj(n._a)]
+  ].map(f => { const rows = L.filter(f[3]), isD = n => on('done') && DONE[n.wallet + '|' + f[0]] && DONE[n.wallet + '|' + f[0]].at.slice(0, 10) >= n.date; return { id: f[0], i: f[1], h: f[2], rows: rows, open: rows.filter(n => !isD(n)), isD: isD }; }).filter(f => f.rows.length).sort((a, b) => b.open.length - a.open.length);
+  const peak = (() => { const c = {}; L.forEach(n => (Array.isArray(n.footfall) ? n.footfall : n.footfall ? [n.footfall] : []).forEach(x => c[x] = (c[x] || 0) + 1)); const k = Object.keys(c).sort((a, b) => c[b] - c[a]); return k.length ? k[0] + ' (' + c[k[0]] + ')' : '–'; })();
+  const head = '<div class="k"><span>Team notes · ' + (nWho || 'everyone') + (dsoName ? ' · DSO ' + esc(dsoName) : '') + '</span><em>Only you see everyone\'s notes. Each supervisor sees only their own.</em></div>' +
     '<div class="seg">' + [[0, 'Today'], [7, '7 days'], [30, '30 days']].map(x => '<button data-nd="' + x[0] + '" class="' + (nDays === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div>' +
-    '<div class="seg"><button data-nw="" class="' + (!nWho ? 'on' : '') + '">Everyone</button>' + people.map(p => '<button data-nw="' + esc(p) + '" class="' + (nWho === p ? 'on' : '') + '">' + esc(p) + ' (' + (cnt[p] || 0) + ')</button>').join('') + '</div>' +
+    '<div class="seg"><button data-nw="" class="' + (!nWho ? 'on' : '') + '">Everyone (' + inP.length + ')</button>' + people.map(p => '<button data-nw="' + esc(p) + '" class="' + (nWho === p ? 'on' : '') + '">' + esc(p) + ' (' + (cnt[p] || 0) + ')</button>').join('') + '</div>' +
+    '<div class="sm"><div class="tiles"><div class="tile t-blue"><span>Visits</span><strong>' + t.length + '</strong><em>' + L.length + ' agents</em></div><div class="tile t-good"><span>At shop</span><strong>' + t.filter(n => V(n) === 'ok').length + '</strong><em>rate ' + rate({ n: t.length, ok: t.filter(n => V(n) === 'ok').length, na: t.filter(n => V(n) === 'na').length }) + '</em></div><div class="tile t-warn"><span>Peak customer time</span><strong style="font-size:15px">' + esc(peak) + '</strong><em>&nbsp;</em></div></div>' +
+    (inP.length ? '<h3 class="sec">Visit verification</h3><div style="overflow-x:auto">' + vt + '</div>' : '') +
+    (on('coverage') ? covHtml() : '') +
+    (F.length ? '<h3 class="sec">Findings (latest note per agent)</h3>' + F.map((f, k) => '<button class="fnd' + (nFind === k ? ' on' : '') + '" data-nf="' + k + '"><span>' + f.i + ' ' + esc(f.h) + '</span><b>' + (on('done') ? '<span style="color:var(--bad)">' + f.open.length + ' open</span> · <span style="color:var(--good)">' + (f.rows.length - f.open.length) + ' done</span>' : f.rows.length) + ' ›</b></button>' +
+      (nFind === k ? '<div class="fl">' + f.rows.slice().sort((x, y) => f.isD(x) - f.isD(y)).map(n => { const d = f.isD(n), dk = n.wallet + '|' + f.id; return '<div class="fli' + (d ? ' dn' : '') + '"><button class="open" data-open="' + esc(n.wallet) + '"><b>' + esc(n.shop) + '</b><small>DSO ' + esc(n.dso || '') + ' · by ' + esc(n.by || '') + ' · ' + esc(fd(n.date)) + (n._a.p != null ? ' · MTD ' + pct(n._a.p) : '') + '</small>' + (n.remarks ? '<small>“' + esc(n.remarks) + '”</small>' : '') + (d ? '<small style="color:var(--good)">✔ Done ' + esc(fd(DONE[dk].at.slice(0, 10))) + ' by ' + esc(DONE[dk].by) + '</small>' : '') + '</button>' + (on('done') ? '<button class="dbtn" data-dn="' + esc(dk) + '" data-dv="' + (d ? 0 : 1) + '">' + (d ? 'Undo' : '✔ Done') + '</button>' : '') + '</div>'; }).join('') + '</div>' : '')).join('') : '') + '</div>';
+  $('list').innerHTML = head + '<h3 class="sec" style="margin-top:6px">All notes (' + t.length + ')</h3>' +
     (t.length ? t.map(n => '<div class="ag" style="grid-template-columns:minmax(0,1fr)"><button class="open" data-open="' + esc(n.wallet) + '"><b>' + esc(n.shop) + '</b><small>' + esc(fd(n.date)) + ' ' + esc(n.time) + ' · by <b style="display:inline;font-size:13px">' + esc(n.by || '') + '</b> · DSO ' + esc(n.dso || '') + '</small><small>' + esc(n.verdict || '') + (n.dist != null ? ' · ' + n.dist + ' m from shop' : '') + '</small><small>' + nAns(n) + '</small></button></div>').join('') : '<div class="empty">No notes in this period</div>');
 }
 document.addEventListener('click', e => {
   const o = e.target.closest('[data-open]'); if (o) { profile(o.dataset.open); return; }
   const c = e.target.closest('[data-close]'); if (c) { $(c.dataset.close).hidden = true; if (c.dataset.close === 'form' && gpsWatch != null) { navigator.geolocation.clearWatch(gpsWatch); gpsWatch = null; } return; }
-  const nd = e.target.closest('[data-nd]'); if (nd) { nDays = +nd.dataset.nd; renderNotes(); return; }
-  const nw = e.target.closest('[data-nw]'); if (nw) { nWho = nw.dataset.nw; renderNotes(); return; }
+  const nd = e.target.closest('[data-nd]'); if (nd) { nDays = +nd.dataset.nd; nFind = -1; renderNotes(); return; }
+  const nw = e.target.closest('[data-nw]'); if (nw) { nWho = nw.dataset.nw; nFind = -1; renderNotes(); return; }
+  const sb = e.target.closest('[data-sus]'); if (sb) { nSus = nSus === sb.dataset.sus ? '' : sb.dataset.sus; renderNotes(); return; }
+  const cv = e.target.closest('[data-cov]'); if (cv) { nCov = nCov === cv.dataset.cov ? '' : cv.dataset.cov; renderNotes(); return; }
+  const dn = e.target.closest('[data-dn]'); if (dn) { const k = dn.dataset.dn, v = dn.dataset.dv === '1', i = k.lastIndexOf('|'); dn.disabled = true; dn.textContent = '…';
+    api({ action: 'setDone', token: ME.token, wallet: k.slice(0, i), finding: k.slice(i + 1), done: v }).then(r => { DONE = {}; (r.done || []).forEach(x => DONE[x.key] = x); toast(v ? '✔ Marked done' : 'Marked open again'); renderNotes(); }).catch(er => { toast('✖ ' + (/Unknown action/.test(er.message) ? 'Update Code.gs to version 1.4 first' : er.message), 7000); renderNotes(); }); return; }
+  const nf = e.target.closest('[data-nf]'); if (nf) { nFind = nFind === +nf.dataset.nf ? -1 : +nf.dataset.nf; renderNotes(); return; }
   const ts = e.target.closest('[data-tsort]'); if (ts) { LS.set('tsort', ts.dataset.tsort); render(); return; }
   const bb = e.target.closest('[data-band]'); if (bb) { const k = bb.dataset.band; mode = k === 'close' || mode === k ? 'top' : k; document.querySelectorAll('#mode button').forEach(b => b.classList.toggle('on', b.dataset.m === mode)); render(); if (BL[mode]) $('list').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   const m = e.target.closest('#mode button'); if (m) { mode = m.dataset.m; document.querySelectorAll('#mode button').forEach(b => b.classList.toggle('on', b === m)); render(); if (mode === 'notes' && TEAM) loadMyNotes().then(() => { if (mode === 'notes') renderNotes(); }); }
@@ -405,7 +507,7 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => { const s = e.target.closest('[data-sel]'); if (!s) return; const a = Object.values(AG).flat().find(x => x.w === s.dataset.sel); if (s.checked) { if (Object.keys(sel).length >= 10) { s.checked = false; toast('Max 10 shops per route'); return; } sel[a.w] = a.loc; } else delete sel[a.w]; updRoute(); });
 $('dso').onchange = () => { LS.set('dso', $('dso').value); sel = {}; render(); };
 $('q').oninput = () => render();
-$('menuBtn').onclick = () => { $('acct').innerHTML = ME ? 'Logged in as <b>' + esc(ME.user) + '</b>' + (ME.role === 'admin' ? ' (all DSOs)' : ' · ' + esc(ME.dss) + ' (own DSOs only)') + '<br>Data: ' + (META ? fd(META.date) : '–') : ''; const q = LS.get('queue') || []; $('qInfo').textContent = q.length ? '⏳ ' + q.length + ' note(s) waiting for internet' : ''; $('menu').hidden = false; };
+$('menuBtn').onclick = () => { $('acct').innerHTML = ME ? 'Logged in as <b>' + esc(ME.user) + '</b>' + (ME.role === 'admin' ? ' (all DSOs)' : ME.role === 'manager' ? ' (manager · all DSOs, view only)' : ' · ' + esc(ME.dss) + ' (own DSOs only)') + '<br>Data: ' + (META ? fd(META.date) : '–') : ''; const q = LS.get('queue') || []; $('qInfo').textContent = q.length ? '⏳ ' + q.length + ' note(s) waiting for internet' : ''; $('menu').hidden = false; };
 $('reload').onclick = () => { $('menu').hidden = true; loadData(); };
 ME = LS.get('me');
 if (!API() || !ME || ME.exp < Date.now()) showLogin(); else { const c = LS.get('data'); if (c) { setData(c); sub(); fillDso(); render(); } loadData(); }
