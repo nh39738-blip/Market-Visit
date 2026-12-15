@@ -76,7 +76,8 @@ select,input[type=search],input[type=number],textarea{width:100%;min-height:46px
 .lv-y{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)!important}
 .lv-r{background:color-mix(in srgb,var(--bad) 13%,transparent);color:var(--bad)!important}
 .stale{background:color-mix(in srgb,var(--warn) 22%,var(--card));color:var(--warn);border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);border-radius:12px;padding:10px 12px;margin-bottom:10px;font-weight:600;font-size:14px}
-.btn.wa{width:100%;margin:8px 0 2px;background:#1f9d55;border-color:#1f9d55;color:#fff}
+.shr{display:flex;gap:8px;margin:8px 0 2px}
+.btn.wa{flex:1;background:#1f9d55;border-color:#1f9d55;color:#fff}
 .fli{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}
 .fli.dn .open b{text-decoration:line-through;color:var(--mut)}
 .dbtn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 10px;font-weight:700;cursor:pointer;white-space:nowrap}
@@ -199,7 +200,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const n0 = x => x == null ? '–' : (Math.round(x) || 0).toLocaleString('en-IN');
 const bdt = x => { if (x == null) return '–'; const a = Math.abs(x); return a >= 1e7 ? (x / 1e7).toFixed(2) + ' Cr' : a >= 1e5 ? (x / 1e5).toFixed(2) + ' Lac' : n0(x); };
-const pct = p => p == null ? '–' : (p * 100).toFixed(1) + '%';
+const pct = p => p == null ? '–' : (p < 1 && p * 100 >= 99.95 ? '99.9' : (p * 100).toFixed(1)) + '%';
 const pcls = p => p == null ? '' : p >= 1 ? 'p-good' : p >= .8 ? 'p-warn' : 'p-bad';
 const pill = p => '<span class="pill ' + pcls(p) + '">' + pct(p) + '</span>';
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -213,8 +214,9 @@ const band = p => p >= 1 ? '100%+' : p >= .9 ? '90–99%' : p >= .8 ? '80–89%'
 let META = null, AG = {}, NOTES = {}, mode = 'top', sel = {}, cur = null, form = {}, ME = null, GPS = null, gpsWatch = null;
 const ALLV = () => ME && (ME.role === 'admin' || ME.role === 'manager'), VIEWONLY = () => ME && ME.role === 'manager';
 // New features: 'admin' = only the admin login sees it; change to 'all' to show it to supervisors too.
-const FEAT = { stale: 'admin', lastVisit: 'admin', coverage: 'admin', done: 'admin', suspicious: 'admin', waSend: 'admin' };
-const on = f => !!ME && (ME.role === 'admin' || (FEAT[f] === 'all' && ME.role === 'dss'));
+const FEAT = { stale: 'admin', lastVisit: 'admin', coverage: 'admin', done: 'admin', suspicious: 'admin', };
+const on = f => !!ME && (ME.role === 'admin' || ME.role === 'manager' || (FEAT[f] === 'all' && ME.role === 'dss'));
+const canDone = () => !!ME && ME.role === 'admin';
 let DONE = {}, nCov = '', nSus = '';
 const dDiff = (a, b) => Math.round((new Date(a + 'T00:00:00Z') - new Date(b + 'T00:00:00Z')) / 864e5);
 function lastVisitMap() { const m = {}; Object.values(NOTES).forEach(n => { if (n.wallet && (!m[n.wallet] || (n.date + n.time) > (m[n.wallet].date + m[n.wallet].time))) m[n.wallet] = n; }); return m; }
@@ -268,8 +270,8 @@ async function loadData() {
 }
 let TEAM = false, nDays = 0, nWho = '', nFind = -1;
 const dayBack = k => { const d = new Date(); d.setDate(d.getDate() - k); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-async function loadMyNotes() { const adm = ME && ME.role === 'admin'; if (VIEWONLY()) { NOTES = {}; TEAM = false; const mb0 = document.querySelector('#mode [data-m="notes"]'); if (mb0) mb0.hidden = true; if (mode === 'notes') mode = 'top'; return; } try { const r = await api({ action: 'myNotes', token: ME.token, since: adm ? [dayBack(30), today().slice(0, 8) + '01'].sort()[0] : today(), all: adm }); TEAM = !!r.team; DONE = {}; (r.done || []).forEach(x => DONE[x.key] = x); NOTES = {}; r.notes.forEach(n => NOTES[n.id] = n); } catch (e) {}
-  const mb = document.querySelector('#mode [data-m="notes"]'); if (mb) { mb.textContent = TEAM ? 'Team notes' : 'My notes today'; mb.hidden = VIEWONLY(); } (LS.get('queue') || []).forEach(q => NOTES[q.note.id] = Object.assign({ verdict: '⏳ waiting for internet' }, q.note)); }
+async function loadMyNotes() { const adm = ME && (ME.role === 'admin' || ME.role === 'manager'); try { const r = await api({ action: 'myNotes', token: ME.token, since: adm ? [dayBack(30), today().slice(0, 8) + '01'].sort()[0] : today(), all: adm }); TEAM = !!r.team; DONE = {}; (r.done || []).forEach(x => DONE[x.key] = x); NOTES = {}; r.notes.forEach(n => NOTES[n.id] = n); } catch (e) {}
+  const mb = document.querySelector('#mode [data-m="notes"]'); if (mb) { mb.textContent = TEAM ? 'Team notes' : 'My notes today'; mb.hidden = false; } (LS.get('queue') || []).forEach(q => NOTES[q.note.id] = Object.assign({ verdict: '⏳ waiting for internet' }, q.note)); }
 function sub() { $('sub').textContent = META ? (ME ? (ME.role === 'admin' ? 'All DSOs' : ME.role === 'manager' ? 'All DSOs · view only' : ME.dss) + ' · ' : '') + 'data ' + fd(META.date) + ' · day ' + META.passed + '/' + META.days + (META.liveDate ? ' · today = ' + fd(META.liveDate) : '') : (ME ? (ME.role === 'admin' ? 'All DSOs' : ME.dss) + ' · ' : '') + 'No data in the Google Sheet yet — send it from the laptop dashboard'; }
 function fillDso() {
   const s = $('dso'), keep = s.value || LS.get('dso') || '';
@@ -291,11 +293,81 @@ function renderSum() {
   S.innerHTML = (old > 1 ? '<div class="stale">⚠ Data is from ' + fd(META.date) + ' — ' + old + ' days old. Send today\'s data from the laptop (☁ Send to phone app).</div>' : '') + '<div class="sm"><h2>' + (d ? esc(d.dso) : ALLV() ? 'All DSOs' : 'All my DSOs') + ' <small>' + A.length + ' agents · MTD% on ' + fd(META.date) + '</small></h2><div class="tiles">' + t('b100', 't-good', 1, 9e9) + t('b90', 't-blue', .9, 1) + t('b80', 't-warn', .8, .9) + '</div>' +
     (hasY ? '<button class="fall' + (mode === 'drop' ? ' on' : '') + '" data-band="drop"><span>▼ Fell below 100% since yesterday</span><span>' + dr + ' ›</span></button>' : '') + '</div>';
 }
-function waUrl(A, ra) {
-  const dn = r => { const x = META.dsos.find(d => d.ra === r); return x ? x.dso : ''; };
-  const lines = A.slice(0, 40).map((a, i) => (i + 1) + '. ' + a.s + ' ' + a.w + (ra ? '' : ' (DSO ' + dn(a.ra) + ')') + ' · ' + (mode === 'drop' && a.y != null ? pct(a.y) + ' → ' : '') + pct(a.p) + ' · need ৳' + n0(a.n100) + ' today');
-  const txt = BL[mode][0] + ' — ' + (ra ? dn(ra) : ME.role === 'admin' ? 'all DSOs' : ME.dss) + ' (data ' + fd(META.date) + ')\n' + lines.join('\n') + (A.length > 40 ? '\n… and ' + (A.length - 40) + ' more' : '') + '\nPlease visit today.';
-  return 'https://wa.me/?text=' + encodeURIComponent(txt);
+/* ---------- share a band list as picture(s) / Excel through the phone's share sheet ---------- */
+let SHARE_A = [];
+const dsoOf = r => { const x = META.dsos.find(d => d.ra === r); return x ? x.dso : ''; };
+function b64Blob(dataUrl, type) { const b = atob(dataUrl.split(',')[1]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Blob([u], { type }); }
+function fileName(ext, part) { const sc = ($('dso').value ? dsoOf($('dso').value) : ME.role === 'dss' ? ME.dss : 'All DSOs').replace(/[^A-Za-z0-9]+/g, '_'); return BL[mode][0].replace(/[^A-Za-z0-9]+/g, '_').replace(/_+$/, '') + '_' + sc + '_' + META.date + (part ? '_' + part : '') + '.' + ext; }
+async function shareFiles(files, title) {
+  try { if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, title }); return; } }
+  catch (e) { if (e && e.name === 'AbortError') return; }
+  files.forEach(f => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); });
+  toast('Saved to your phone — attach it in WhatsApp', 5000);
+}
+function snapCanvas(rows, page, pages, total) {
+  const drop = mode === 'drop', C = [['SL', 50, 'r'], ['RA Wallet', 150, 'l'], ['DSO', 215, 'l'], ['Agent Wallet', 150, 'l'], ['Agent Name', 240, 'l'], ['MTD Trx', 120, 'r']].concat(drop ? [['Yest %', 95, 'r']] : []).concat([['MTD %', 95, 'r'], ['Today Tgt', 115, 'r'], ['Today Ach', 115, 'r']]);
+  const W = C.reduce((s, c) => s + c[1], 0) + 40, RH = 44, H = 150 + RH * (rows.length + 1) + 50;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H); g.fillStyle = '#bfe3ee'; g.fillRect(0, 0, W, 112);
+  const sc = $('dso').value ? 'DSO ' + dsoOf($('dso').value) : ME.role === 'dss' ? ME.dss : 'All DSOs';
+  g.fillStyle = '#13242e'; g.font = 'bold 34px system-ui,Segoe UI,Roboto,sans-serif'; g.fillText(BL[mode][0] + ' · ' + total + ' agents', 20, 48);
+  g.font = '22px system-ui,Segoe UI,Roboto,sans-serif'; g.fillStyle = '#34505c'; g.fillText((META.distributor || 'M/S SHAHID ENTERPRISE') + ' · ' + sc + ' · MTD on ' + fd(META.date) + ' · day ' + META.passed + '/' + META.days + (pages > 1 ? ' · page ' + page + '/' + pages : ''), 20, 88);
+  const fit = (t, w) => { t = String(t == null ? '' : t); if (g.measureText(t).width <= w) return t; while (t.length && g.measureText(t + '…').width > w) t = t.slice(0, -1); return t + '…'; };
+  let y = 130; g.fillStyle = '#13242e'; g.fillRect(20, y, W - 40, RH); g.font = 'bold 19px system-ui,Segoe UI,Roboto,sans-serif'; g.fillStyle = '#ffffff';
+  let x = 20; C.forEach(c => { g.textAlign = c[2] === 'r' ? 'right' : 'left'; g.fillText(c[0], c[2] === 'r' ? x + c[1] - 10 : x + 8, y + 29); x += c[1]; });
+  rows.forEach((a, i) => {
+    y += RH; g.fillStyle = i % 2 ? '#f4f7f2' : '#ffffff'; g.fillRect(20, y, W - 40, RH);
+    const ok = a.tt > 0 ? a.td >= a.tt : null, sl = (page - 1) * 25 + i + 1;
+    const v = [sl, a.ra, dsoOf(a.ra), a.w, a.s, bdt(a.m)].concat(drop ? [pct(a.y)] : []).concat([pct(a.p), n0(a.tt), n0(a.td)]);
+    x = 20; g.font = '19px system-ui,Segoe UI,Roboto,sans-serif';
+    C.forEach((c, j) => { const last = j === C.length - 1, isP = c[0] === 'MTD %';
+      g.fillStyle = last && ok != null ? (ok ? '#0a7d1f' : '#b42324') : isP ? (a.p >= 1 ? '#0a7d1f' : a.p >= .9 ? '#1f5fa8' : a.p >= .8 ? '#8a5a00' : '#b42324') : '#13242e';
+      if (isP || last) g.font = 'bold 19px system-ui,Segoe UI,Roboto,sans-serif'; else g.font = '19px system-ui,Segoe UI,Roboto,sans-serif';
+      g.textAlign = c[2] === 'r' ? 'right' : 'left'; g.fillText(fit(v[j], c[1] - 16), c[2] === 'r' ? x + c[1] - 10 : x + 8, y + 29); x += c[1]; });
+  });
+  g.textAlign = 'left'; g.font = '17px system-ui,Segoe UI,Roboto,sans-serif'; g.fillStyle = '#5b6b74';
+  g.fillText('Today Ach green = reached today\'s target, red = not yet' + (drop ? ' · Yest % = MTD% the day before' : ''), 20, H - 18);
+  return cv;
+}
+function sharePictures() {
+  const A = SHARE_A, pages = Math.ceil(A.length / 25) || 1, files = [];
+  for (let p = 1; p <= pages; p++) { const cv = snapCanvas(A.slice((p - 1) * 25, p * 25), p, pages, A.length); files.push(new File([b64Blob(cv.toDataURL('image/png'), 'image/png')], fileName('png', pages > 1 ? p : 0), { type: 'image/png' })); }
+  shareFiles(files, BL[mode][0]);
+}
+/* tiny .xlsx writer (no library): one sheet, bold header, % and number formats */
+function crc32(u) { let c, t = crc32.t; if (!t) { t = crc32.t = []; for (let n = 0; n < 256; n++) { c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } } c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = t[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipStore(files) {
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+  const le = (n, b) => { const a = []; for (let i = 0; i < b; i++) a.push((n >>> (8 * i)) & 255); return a; };
+  files.forEach(f => { const name = enc.encode(f[0]), data = enc.encode(f[1]), crc = crc32(data);
+    const h = [].concat(le(0x04034b50, 4), le(20, 2), le(0x0800, 2), le(0, 2), le(0, 2), le(0x21, 2), le(crc, 4), le(data.length, 4), le(data.length, 4), le(name.length, 2), le(0, 2));
+    parts.push(new Uint8Array(h), name, data);
+    cen.push([].concat(le(0x02014b50, 4), le(20, 2), le(20, 2), le(0x0800, 2), le(0, 2), le(0, 2), le(0x21, 2), le(crc, 4), le(data.length, 4), le(data.length, 4), le(name.length, 2), le(0, 2), le(0, 2), le(0, 2), le(0, 2), le(0, 4), le(off, 4)), name);
+    off += h.length + name.length + data.length; });
+  let cs = 0; const cparts = []; for (let i = 0; i < cen.length; i += 2) { const a = new Uint8Array(cen[i]); cparts.push(a, cen[i + 1]); cs += a.length + cen[i + 1].length; }
+  const end = new Uint8Array([].concat(le(0x06054b50, 4), le(0, 2), le(0, 2), le(files.length, 2), le(files.length, 2), le(cs, 4), le(off, 4), le(0, 2)));
+  return new Blob(parts.concat(cparts, [end]), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+function xlsxBlob(head, rows, widths, fmts) {
+  const x = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const col = i => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+  const cell = (v, r, c, st) => { const ref = col(c) + r; if (v == null || v === '') return ''; if (typeof v === 'number' && isFinite(v)) return '<c r="' + ref + '"' + (st ? ' s="' + st + '"' : '') + '><v>' + v + '</v></c>'; return '<c r="' + ref + '" t="inlineStr"' + (st ? ' s="' + st + '"' : '') + '><is><t>' + x(v) + '</t></is></c>'; };
+  const sd = '<row r="1">' + head.map((h, c) => cell(h, 1, c, 1)).join('') + '</row>' + rows.map((r, i) => '<row r="' + (i + 2) + '">' + r.map((v, c) => cell(v, i + 2, c, fmts[c] === '%' ? 2 : fmts[c] === 'n' ? 3 : 0)).join('') + '</row>').join('');
+  const sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>' + widths.map((w, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>').join('') + '</cols><sheetData>' + sd + '</sheetData><autoFilter ref="A1:' + col(head.length - 1) + (rows.length + 1) + '"/></worksheet>';
+  return zipStore([
+    ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+    ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Agents" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">Agents!$A$1:$' + col(head.length - 1) + '$' + (rows.length + 1) + '</definedName></definedNames></workbook>'],
+    ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+    ['xl/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="0.0%"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'],
+    ['xl/worksheets/sheet1.xml', sheet]]);
+}
+function shareExcel() {
+  const A = SHARE_A, drop = mode === 'drop';
+  const H = [['SL', 6, ''], ['RA Wallet', 14, ''], ['DSO Name', 22, ''], ['Supervisor Name', 22, ''], ['Agent Wallet', 14, ''], ['Shop Name', 28, ''], ['Shop Address', 36, ''], ['MTD %', 9, '%']].concat(drop ? [['Yesterday MTD %', 11, '%']] : [])
+    .concat([["Today's Target", 13, 'n'], ['Today Achievement', 13, 'n'], ['Today %', 9, '%'], ['MTD Achievement', 14, 'n'], ['LMTD', 13, 'n'], ['Growth vs LMTD', 11, '%'], ['Monthly Target', 14, 'n'], ['MTD Target (till today)', 14, 'n'], ['Needed today for 100%', 14, 'n']]);
+  const rows = A.map((a, i) => { const d = META.dsos.find(x => x.ra === a.ra) || {}; return [i + 1, a.ra, d.dso || '', a.dss || d.dss || '', a.w, a.s, a.ad, a.p].concat(drop ? [a.y] : []).concat([a.tt, a.td, a.tt ? a.td / a.tt : null, a.m, a.l, a.g, a.t, a.mt, a.n100]); });
+  shareFiles([new File([xlsxBlob(H.map(h => h[0]), rows, H.map(h => h[1]), H.map(h => h[2]))], fileName('xlsx'), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })], BL[mode][0]);
 }
 function renderBand() {
   const L = $('list'), q = $('q').value.trim().toLowerCase(), ra = $('dso').value;
@@ -303,8 +375,9 @@ function renderBand() {
   let A = scopeAg().filter(BL[mode][1]).filter(a => !q || (a.w + ' ' + a.s + ' ' + a.ad).toLowerCase().includes(q));
   A = mode === 'drop' ? A.sort((a, b) => b.y - a.y) : A.sort((a, b) => mode === 'b100' ? b.p - a.p : b.p - a.p);
   const dn = r => { const x = META.dsos.find(d => d.ra === r); return x ? x.dso : ''; };
-  L.innerHTML = '<div class="lh"><span>' + BL[mode][0] + ' · ' + A.length + '</span><button data-band="close">✕ Close</button></div>' + (on('waSend') && A.length ? '<a class="btn wa" target="_blank" rel="noopener" href="' + waUrl(A, ra) + '">💬 Send this list on WhatsApp</a>' : '') + (A.length ? A.map(a => '<div class="ag">' + (a.loc ? '<input type="checkbox" aria-label="Add to route" data-sel="' + esc(a.w) + '"' + (sel[a.w] ? ' checked' : '') + '>' : '<span class="small">–</span>') +
+  L.innerHTML = '<div class="lh"><span>' + BL[mode][0] + ' · ' + A.length + '</span><button data-band="close">✕ Close</button></div>' + (A.length && (ME.role === 'admin' || ME.role === 'manager' || ra) ? '<div class="shr"><button class="btn wa" data-share="png">🖼 Send as picture</button>' + (ME.role === 'admin' || ME.role === 'manager' ? '<button class="btn" data-share="xlsx">📊 Excel</button>' : '') + '</div>' : '') + (A.length ? A.map(a => '<div class="ag">' + (a.loc ? '<input type="checkbox" aria-label="Add to route" data-sel="' + esc(a.w) + '"' + (sel[a.w] ? ' checked' : '') + '>' : '<span class="small">–</span>') +
     '<button class="open" data-open="' + esc(a.w) + '"><b>' + esc(a.s) + '</b><small>' + esc(a.w) + (ra ? '' : ' · DSO ' + esc(dn(a.ra))) + ' · ' + esc(a.ad) + '</small><small>MTD ৳ ' + bdt(a.m) + ' · LMTD ' + (a.l == null ? '–' : '৳ ' + bdt(a.l)) + ' ' + gTxt(a.g) + '</small><small>Needed today for 100% ৳ ' + n0(a.n100) + (mode === 'drop' ? ' · yesterday ' + pct(a.y) : '') + '</small>' + lvLine(a) + '</button>' + pill(a.p) + '</div>').join('') : '<div class="empty">None</div>');
+  SHARE_A = A;
   updRoute();
 }
 async function render() {
@@ -355,12 +428,12 @@ function profile(w) {
     (VIEWONLY() ? '' : '<button class="btn pri" style="width:100%" id="newNote">📝 Write visit note</button>') +
     '<h3 class="sec">Transaction</h3><div class="grid">' + K('MTD (' + fd(META.date) + ')', '৳ ' + bdt(a.m), 'MTD target ৳ ' + bdt(a.mt)) + K('LMTD (' + fd(prevSame(META.date)) + ')', a.l == null ? '–' : '৳ ' + bdt(a.l), 'same day last month') + K('Growth vs LMTD', a.g == null ? '–' : gTxt(a.g), a.l != null ? (a.m - a.l >= 0 ? '+' : '−') + '৳ ' + bdt(Math.abs(a.m - a.l)) : '') + K('MTD%', pill(a.p), band(a.p) + (a.y != null ? ' · yesterday ' + pct(a.y) : '')) +
     K('Last-day trx', '৳ ' + bdt((a.ci || 0) + (a.co || 0)), 'CI ৳ ' + bdt(a.ci) + ' (' + n0(a.cic) + ') · CO ৳ ' + bdt(a.co) + ' (' + n0(a.coc) + ')') +
-    K("Today's Target", '৳ ' + n0(a.tt), META.liveDate ? 'today so far ৳ ' + n0(a.td) : '') + K('Needed today', '90%: ৳ ' + n0(a.n90), '100%: ৳ ' + n0(a.n100)) + K('100%+ streak', (a.st || 0) + ' days', a.ss ? fd(a.ss) + ' onward' : '') + K('Monthly target', '৳ ' + bdt(a.t), '') + '</div>' +
+    K("Today's Target", '৳ ' + n0(a.tt), META.liveDate ? 'today so far ৳ ' + n0(a.td) : '') + K('Needed today', '90%: ৳ ' + n0(a.n90), '100%: ৳ ' + n0(a.n100)) + K('100%+ streak', (a.st || 0) + ' days', a.ss ? fd(a.ss) + ' onward' : '') + K('Monthly target', '৳ ' + bdt(a.t), '') + lbTile(a) + '</div>' +
     '<h3 class="sec">PayBill · Electricity bill · Registration · Savings · A2M</h3><div class="grid">' + K('PayBill (MTD)', n0(a.pb), 'last day ' + n0(a.pbl) + ' · LMTD ' + n0(a.pbL)) + K('⚡ Electricity bill (MTD)', n0(a.el), bl) +
     K('Registration (MTD)', n0(a.rg), 'Youth ' + n0(a.yo)) + K('Savings (new A/C)', n0(a.sv), '৳ ' + n0(a.svv)) + K('A2M', a.a2 ? '৳ ' + bdt(a.a2) : 'not doing', esc(a.a2b || '')) + K('Not doing yet', a.ms && a.ms.length ? esc(a.ms.join(', ')) : 'does all', '') + '</div>' +
-    '<h3 class="sec">B2B · Wallet</h3><div class="grid">' + lbTile(a) + K('MTD B2B Send', '৳ ' + bdt(a.bs), '') + K('MTD B2B Receive', '৳ ' + bdt(a.br), '') + K('Wallet balance', '৳ ' + bdt(a.bal), '') + K('Active days', n0(a.ad2) + ' / ' + META.passed, '') + '</div>' +
+    '<h3 class="sec">B2B · Wallet</h3><div class="grid">' + K('MTD B2B Send', '৳ ' + bdt(a.bs), '') + K('MTD B2B Receive', '৳ ' + bdt(a.br), '') + K('Wallet balance', '৳ ' + bdt(a.bal), '') + K('Active days', n0(a.ad2) + ' / ' + META.passed, '') + '</div>' +
     '<h3 class="sec">Shop</h3><p class="small">' + (a.loc ? 'Location ' + a.loc.acc + ' m accuracy · last Merchandiser visit ' + fd(a.loc.ld) + ' — ' + esc(a.loc.ls || '') : 'No shop location in the Merchandiser report') + '</p>' +
-    (VIEWONLY() ? '' : '<h3 class="sec">' + (TEAM ? 'Visit notes, last 30 days' : 'My notes today') + ' (' + notes.length + ')</h3>' + (notes.length ? notes.map(n => '<div class="k"><span>' + (TEAM ? esc(fd(n.date)) + ' ' : '') + esc(n.time) + (TEAM && n.by ? ' · ' + esc(n.by) : '') + ' · ' + esc(n.verdict || '') + (n.dist != null ? ' (' + n.dist + ' m)' : '') + '</span><em>' + NOTE_Q.filter(q => n[q.k] != null && n[q.k] !== '' && !(Array.isArray(n[q.k]) && !n[q.k].length)).map(q => esc(q.h) + ' <b>' + esc(Array.isArray(n[q.k]) ? n[q.k].join(', ') : n[q.k]) + '</b>').join(' · ') + '</em></div>').join('') : '<p class="small">None yet</p>'));
+    ((VIEWONLY() && !TEAM) ? '' : '<h3 class="sec">' + (TEAM ? 'Visit notes, last 30 days' : 'My notes today') + ' (' + notes.length + ')</h3>' + (notes.length ? notes.map(n => '<div class="k"><span>' + (TEAM ? esc(fd(n.date)) + ' ' : '') + esc(n.time) + (TEAM && n.by ? ' · ' + esc(n.by) : '') + ' · ' + esc(n.verdict || '') + (n.dist != null ? ' (' + n.dist + ' m)' : '') + '</span><em>' + NOTE_Q.filter(q => n[q.k] != null && n[q.k] !== '' && !(Array.isArray(n[q.k]) && !n[q.k].length)).map(q => esc(q.h) + ' <b>' + esc(Array.isArray(n[q.k]) ? n[q.k].join(', ') : n[q.k]) + '</b>').join(' · ') + '</em></div>').join('') : '<p class="small">None yet</p>'));
   $('prof').hidden = false; window.scrollTo(0, 0);
   if ($('newNote')) $('newNote').onclick = () => openForm(a);
 }
@@ -493,14 +566,14 @@ function renderNotes() {
     ['other', '📈', 'More transactions on other MFS than on ours', n => oth(n) > proj(n._a)]
   ].map(f => { const rows = L.filter(f[3]), isD = n => on('done') && DONE[n.wallet + '|' + f[0]] && DONE[n.wallet + '|' + f[0]].at.slice(0, 10) >= n.date; return { id: f[0], i: f[1], h: f[2], rows: rows, open: rows.filter(n => !isD(n)), isD: isD }; }).filter(f => f.rows.length).sort((a, b) => b.open.length - a.open.length);
   const peak = (() => { const c = {}; L.forEach(n => (Array.isArray(n.footfall) ? n.footfall : n.footfall ? [n.footfall] : []).forEach(x => c[x] = (c[x] || 0) + 1)); const k = Object.keys(c).sort((a, b) => c[b] - c[a]); return k.length ? k[0] + ' (' + c[k[0]] + ')' : '–'; })();
-  const head = '<div class="k"><span>Team notes · ' + (nWho || 'everyone') + (dsoName ? ' · DSO ' + esc(dsoName) : '') + '</span><em>Only you see everyone\'s notes. Each supervisor sees only their own.</em></div>' +
+  const head = '<div class="k"><span>Team notes · ' + (nWho || 'everyone') + (dsoName ? ' · DSO ' + esc(dsoName) : '') + '</span><em>' + (VIEWONLY() ? 'View only — you can read every note but not change anything.' : 'Only you and the manager see everyone\'s notes. Each supervisor sees only their own.') + '</em></div>' +
     '<div class="seg">' + [[0, 'Today'], [7, '7 days'], [30, '30 days']].map(x => '<button data-nd="' + x[0] + '" class="' + (nDays === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div>' +
     '<div class="seg"><button data-nw="" class="' + (!nWho ? 'on' : '') + '">Everyone (' + inP.length + ')</button>' + people.map(p => '<button data-nw="' + esc(p) + '" class="' + (nWho === p ? 'on' : '') + '">' + esc(p) + ' (' + (cnt[p] || 0) + ')</button>').join('') + '</div>' +
     '<div class="sm"><div class="tiles"><div class="tile t-blue"><span>Visits</span><strong>' + t.length + '</strong><em>' + L.length + ' agents</em></div><div class="tile t-good"><span>At shop</span><strong>' + t.filter(n => V(n) === 'ok').length + '</strong><em>rate ' + rate({ n: t.length, ok: t.filter(n => V(n) === 'ok').length, na: t.filter(n => V(n) === 'na').length }) + '</em></div><div class="tile t-warn"><span>Peak customer time</span><strong style="font-size:15px">' + esc(peak) + '</strong><em>&nbsp;</em></div></div>' +
     (inP.length ? '<h3 class="sec">Visit verification</h3><div style="overflow-x:auto">' + vt + '</div>' : '') +
     (on('coverage') ? covHtml() : '') +
     (F.length ? '<h3 class="sec">Findings (latest note per agent)</h3>' + F.map((f, k) => '<button class="fnd' + (nFind === k ? ' on' : '') + '" data-nf="' + k + '"><span>' + f.i + ' ' + esc(f.h) + '</span><b>' + (on('done') ? '<span style="color:var(--bad)">' + f.open.length + ' open</span> · <span style="color:var(--good)">' + (f.rows.length - f.open.length) + ' done</span>' : f.rows.length) + ' ›</b></button>' +
-      (nFind === k ? '<div class="fl">' + f.rows.slice().sort((x, y) => f.isD(x) - f.isD(y)).map(n => { const d = f.isD(n), dk = n.wallet + '|' + f.id; return '<div class="fli' + (d ? ' dn' : '') + '"><button class="open" data-open="' + esc(n.wallet) + '"><b>' + esc(n.shop) + '</b><small>DSO ' + esc(n.dso || '') + ' · by ' + esc(n.by || '') + ' · ' + esc(fd(n.date)) + (n._a.p != null ? ' · MTD ' + pct(n._a.p) : '') + '</small>' + (n.remarks ? '<small>“' + esc(n.remarks) + '”</small>' : '') + (d ? '<small style="color:var(--good)">✔ Done ' + esc(fd(DONE[dk].at.slice(0, 10))) + ' by ' + esc(DONE[dk].by) + '</small>' : '') + '</button>' + (on('done') ? '<button class="dbtn" data-dn="' + esc(dk) + '" data-dv="' + (d ? 0 : 1) + '">' + (d ? 'Undo' : '✔ Done') + '</button>' : '') + '</div>'; }).join('') + '</div>' : '')).join('') : '') + '</div>';
+      (nFind === k ? '<div class="fl">' + f.rows.slice().sort((x, y) => f.isD(x) - f.isD(y)).map(n => { const d = f.isD(n), dk = n.wallet + '|' + f.id; return '<div class="fli' + (d ? ' dn' : '') + '"><button class="open" data-open="' + esc(n.wallet) + '"><b>' + esc(n.shop) + '</b><small>DSO ' + esc(n.dso || '') + ' · by ' + esc(n.by || '') + ' · ' + esc(fd(n.date)) + (n._a.p != null ? ' · MTD ' + pct(n._a.p) : '') + '</small>' + (n.remarks ? '<small>“' + esc(n.remarks) + '”</small>' : '') + (d ? '<small style="color:var(--good)">✔ Done ' + esc(fd(DONE[dk].at.slice(0, 10))) + ' by ' + esc(DONE[dk].by) + '</small>' : '') + '</button>' + (canDone() ? '<button class="dbtn" data-dn="' + esc(dk) + '" data-dv="' + (d ? 0 : 1) + '">' + (d ? 'Undo' : '✔ Done') + '</button>' : '') + '</div>'; }).join('') + '</div>' : '')).join('') : '') + '</div>';
   $('list').innerHTML = head + '<h3 class="sec" style="margin-top:6px">All notes (' + t.length + ')</h3>' +
     (t.length ? t.map(n => '<div class="ag" style="grid-template-columns:minmax(0,1fr)"><button class="open" data-open="' + esc(n.wallet) + '"><b>' + esc(n.shop) + '</b><small>' + esc(fd(n.date)) + ' ' + esc(n.time) + ' · by <b style="display:inline;font-size:13px">' + esc(n.by || '') + '</b> · DSO ' + esc(n.dso || '') + '</small><small>' + esc(n.verdict || '') + (n.dist != null ? ' · ' + n.dist + ' m from shop' : '') + '</small><small>' + nAns(n) + '</small></button></div>').join('') : '<div class="empty">No notes in this period</div>');
 }
@@ -514,6 +587,7 @@ document.addEventListener('click', e => {
   const dn = e.target.closest('[data-dn]'); if (dn) { const k = dn.dataset.dn, v = dn.dataset.dv === '1', i = k.lastIndexOf('|'); dn.disabled = true; dn.textContent = '…';
     api({ action: 'setDone', token: ME.token, wallet: k.slice(0, i), finding: k.slice(i + 1), done: v }).then(r => { DONE = {}; (r.done || []).forEach(x => DONE[x.key] = x); toast(v ? '✔ Marked done' : 'Marked open again'); renderNotes(); }).catch(er => { toast('✖ ' + (/Unknown action/.test(er.message) ? 'Update Code.gs to version 1.4 first' : er.message), 7000); renderNotes(); }); return; }
   const nf = e.target.closest('[data-nf]'); if (nf) { nFind = nFind === +nf.dataset.nf ? -1 : +nf.dataset.nf; renderNotes(); return; }
+  const shb = e.target.closest('[data-share]'); if (shb) { if (shb.dataset.share === 'png') sharePictures(); else shareExcel(); return; }
   const ts = e.target.closest('[data-tsort]'); if (ts) { LS.set('tsort', ts.dataset.tsort); render(); return; }
   const bb = e.target.closest('[data-band]'); if (bb) { const k = bb.dataset.band; mode = k === 'close' || mode === k ? 'top' : k; document.querySelectorAll('#mode button').forEach(b => b.classList.toggle('on', b.dataset.m === mode)); render(); if (BL[mode]) $('list').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   const m = e.target.closest('#mode button'); if (m) { mode = m.dataset.m; document.querySelectorAll('#mode button').forEach(b => b.classList.toggle('on', b === m)); render(); if (mode === 'notes' && TEAM) loadMyNotes().then(() => { if (mode === 'notes') renderNotes(); }); }
