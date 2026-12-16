@@ -36,8 +36,9 @@ select,input[type=search],input[type=number],textarea{width:100%;min-height:46px
   <h1>Market Visit</h1>
   <p id="sub">Loading data…</p>
   <div class="ctl">
+    <select id="dss" aria-label="Supervisor" hidden></select>
     <select id="dso" aria-label="DSO"></select>
-    <div class="seg" id="mode"><button data-m="top" class="on">Top 50</button><button data-m="bottom">Bottom 10</button><button data-m="all">All</button><button data-m="noloc">No location</button><button data-m="notes">My notes today</button></div>
+    <div class="seg" id="mode"><button data-m="top" class="on">Top 50</button><button data-m="bottom">Bottom 10</button><button data-m="all">All</button><button data-m="noloc">No location</button><button data-m="notes">My notes today</button><button data-m="cico" hidden>CI / CO</button></div>
     <input type="search" id="q" placeholder="Wallet, shop or market name">
   </div>
 </div></header>
@@ -61,6 +62,16 @@ select,input[type=search],input[type=number],textarea{width:100%;min-height:46px
 </style>
 <style>
 #sum{margin-top:14px}
+#dss{margin-bottom:8px}
+.cct{width:100%;border-collapse:collapse;font-size:13px}
+.cct th,.cct td{padding:7px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.cct th{font-size:11px;color:var(--mut);font-weight:600;white-space:normal;cursor:pointer}
+.cct td:first-child,.cct th:first-child{text-align:left;white-space:normal}
+.cct tr[data-ccp]{cursor:pointer}
+.up{color:var(--good)}.dn{color:var(--bad)}
+.ccb{display:grid;gap:6px;margin:10px 0}
+.ccb button{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;font-weight:700;cursor:pointer;font-size:14px}
+.ccb button.on{border-color:var(--ink)}
 .vt{width:100%;border-collapse:collapse;font-size:13px;margin-top:4px}
 .vt th,.vt td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 .vt th{font-weight:600;color:var(--mut);font-size:12px;white-space:normal}
@@ -273,15 +284,26 @@ const dayBack = k => { const d = new Date(); d.setDate(d.getDate() - k); return 
 async function loadMyNotes() { const adm = ME && (ME.role === 'admin' || ME.role === 'manager'); try { const r = await api({ action: 'myNotes', token: ME.token, since: adm ? [dayBack(30), today().slice(0, 8) + '01'].sort()[0] : today(), all: adm }); TEAM = !!r.team; DONE = {}; (r.done || []).forEach(x => DONE[x.key] = x); NOTES = {}; r.notes.forEach(n => NOTES[n.id] = n); } catch (e) {}
   const mb = document.querySelector('#mode [data-m="notes"]'); if (mb) { mb.textContent = TEAM ? 'Team notes' : 'My notes today'; mb.hidden = false; } (LS.get('queue') || []).forEach(q => NOTES[q.note.id] = Object.assign({ verdict: '⏳ waiting for internet' }, q.note)); }
 function sub() { $('sub').textContent = META ? (ME ? (ME.role === 'admin' ? 'All DSOs' : ME.role === 'manager' ? 'All DSOs · view only' : ME.dss) + ' · ' : '') + 'data ' + fd(META.date) + ' · day ' + META.passed + '/' + META.days + (META.liveDate ? ' · today = ' + fd(META.liveDate) : '') : (ME ? (ME.role === 'admin' ? 'All DSOs' : ME.dss) + ' · ' : '') + 'No data in the Google Sheet yet — send it from the laptop dashboard'; }
+const dssSel = () => ($('dss') && !$('dss').hidden) ? $('dss').value : '';
+function fillDss() {
+  const s = $('dss'), on2 = ALLV() && META; s.hidden = !on2;
+  const cb = document.querySelector('#mode [data-m="cico"]'); if (cb) cb.hidden = !ALLV();
+  if (!on2) { s.innerHTML = ''; return; }
+  const keep = s.value || LS.get('dss') || '', L = [...new Set(META.dsos.map(d => d.dss).filter(x => x && x !== 'No DSS'))].sort();
+  s.innerHTML = '<option value="">— All supervisors —</option>' + L.map(x => '<option>' + esc(x) + '</option>').join('');
+  s.value = L.indexOf(keep) >= 0 ? keep : '';
+}
 function fillDso() {
-  const s = $('dso'), keep = s.value || LS.get('dso') || '';
-  const ds = META ? META.dsos.slice().sort((a, b) => a.dso < b.dso ? -1 : 1) : [];
+  fillDss();
+  const s = $('dso'), keep = s.value || LS.get('dso') || '', sv = dssSel();
+  const ds = META ? META.dsos.filter(d => !sv || d.dss === sv).slice().sort((a, b) => a.dso < b.dso ? -1 : 1) : [];
   s.innerHTML = '<option value="">— Select DSO —</option>' + ds.map(d => '<option value="' + esc(d.ra) + '">' + esc(d.dso) + ' (' + (AG[d.ra] || []).length + ')</option>').join('');
-  if (ds.some(d => d.ra === keep)) s.value = keep; else if (ds.length === 1) s.value = ds[0].ra;
+  if (ds.some(d => d.ra === keep)) s.value = keep; else if (ds.length === 1) s.value = ds[0].ra; else s.value = '';
 }
 const BL = { b100: ['100%+', a => a.p >= 1], b90: ['90–99%', a => a.p >= .9 && a.p < 1], b80: ['80–89%', a => a.p >= .8 && a.p < .9], drop: ['Fell below 100% since yesterday', a => a.y != null && a.y >= 1 && a.p < 1] };
 const yB = (a, lo, hi) => a.y != null && a.y >= lo && a.y < hi;
-function scopeAg() { const ra = $('dso').value; return (ra ? (AG[ra] || []) : Object.values(AG).flat()).filter(a => a.t > 0 && a.p != null); }
+function baseAg() { const ra = $('dso').value, sv = dssSel(); return ra ? (AG[ra] || []) : Object.values(AG).flat().filter(a => !sv || a.dss === sv); }
+function scopeAg() { return baseAg().filter(a => a.t > 0 && a.p != null); }
 function renderSum() {
   const S = $('sum'); if (!META || !ME) { S.innerHTML = ''; return; }
   const A = scopeAg(), ra = $('dso').value, d = ra && META.dsos.find(x => x.ra === ra);
@@ -290,14 +312,15 @@ function renderSum() {
     return '<button class="tile ' + cls + (mode === k ? ' on' : '') + '" data-band="' + k + '"><span>' + BL[k][0] + '</span><strong>' + n + '</strong><em>' + (hasY ? (df === 0 ? 'same as yday' : (df > 0 ? '▲ ' : '▼ ') + Math.abs(df) + ' vs yday') : '&nbsp;') + '</em></button>'; };
   const dr = A.filter(BL.drop[1]).length;
   const old = on('stale') && META.date ? dDiff(today(), META.date) : 0;
-  S.innerHTML = (old > 1 ? '<div class="stale">⚠ Data is from ' + fd(META.date) + ' — ' + old + ' days old. Send today\'s data from the laptop (☁ Send to phone app).</div>' : '') + '<div class="sm"><h2>' + (d ? esc(d.dso) : ALLV() ? 'All DSOs' : 'All my DSOs') + ' <small>' + A.length + ' agents · MTD% on ' + fd(META.date) + '</small></h2><div class="tiles">' + t('b100', 't-good', 1, 9e9) + t('b90', 't-blue', .9, 1) + t('b80', 't-warn', .8, .9) + '</div>' +
+  S.innerHTML = (old > 1 ? '<div class="stale">⚠ Data is from ' + fd(META.date) + ' — ' + old + ' days old. Send today\'s data from the laptop (☁ Send to phone app).</div>' : '') + '<div class="sm"><h2>' + (d ? esc(d.dso) : dssSel() ? esc(dssSel()) : ALLV() ? 'All DSOs' : 'All my DSOs') + ' <small>' + A.length + ' agents · MTD% on ' + fd(META.date) + '</small></h2><div class="tiles">' + t('b100', 't-good', 1, 9e9) + t('b90', 't-blue', .9, 1) + t('b80', 't-warn', .8, .9) + '</div>' +
     (hasY ? '<button class="fall' + (mode === 'drop' ? ' on' : '') + '" data-band="drop"><span>▼ Fell below 100% since yesterday</span><span>' + dr + ' ›</span></button>' : '') + '</div>';
 }
 /* ---------- share a band list as picture(s) / Excel through the phone's share sheet ---------- */
 let SHARE_A = [];
 const dsoOf = r => { const x = META.dsos.find(d => d.ra === r); return x ? x.dso : ''; };
 function b64Blob(dataUrl, type) { const b = atob(dataUrl.split(',')[1]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Blob([u], { type }); }
-function fileName(ext, part) { const sc = ($('dso').value ? dsoOf($('dso').value) : ME.role === 'dss' ? ME.dss : 'All DSOs').replace(/[^A-Za-z0-9]+/g, '_'); return BL[mode][0].replace(/[^A-Za-z0-9]+/g, '_').replace(/_+$/, '') + '_' + sc + '_' + META.date + (part ? '_' + part : '') + '.' + ext; }
+const shTitle = () => mode === 'cico' ? ccListTitle() + ' (Cash In / Cash Out)' : BL[mode][0];
+function fileName(ext, part) { const sc = ($('dso').value ? dsoOf($('dso').value) : dssSel() ? dssSel() : ME.role === 'dss' ? ME.dss : 'All DSOs').replace(/[^A-Za-z0-9]+/g, '_'); return (mode === 'cico' ? 'CICO_' + ccListTitle() : BL[mode][0]).replace(/[^A-Za-z0-9]+/g, '_').replace(/_+$/, '') + '_' + sc + '_' + META.date + (part ? '_' + part : '') + '.' + ext; }
 async function shareFiles(files, title) {
   try { if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, title }); return; } }
   catch (e) { if (e && e.name === 'AbortError') return; }
@@ -305,12 +328,12 @@ async function shareFiles(files, title) {
   toast('Saved to your phone — attach it in WhatsApp', 5000);
 }
 function snapCanvas(rows, page, pages, total) {
-  const drop = mode === 'drop', C = [['SL', 50, 'r'], ['RA Wallet', 150, 'l'], ['DSO', 215, 'l'], ['Agent Wallet', 150, 'l'], ['Agent Name', 240, 'l'], ['MTD Trx', 120, 'r']].concat(drop ? [['Yest %', 95, 'r']] : []).concat([['MTD %', 95, 'r'], ['Today Tgt', 115, 'r'], ['Today Ach', 115, 'r']]);
+  const cc = mode === 'cico', drop = mode === 'drop', C = cc ? [['SL', 50, 'r'], ['RA Wallet', 150, 'l'], ['DSO', 200, 'l'], ['Agent Wallet', 150, 'l'], ['Agent Name', 230, 'l'], ['MTD CI', 120, 'r'], ['LMTD CI', 120, 'r'], ['CI Gr.', 125, 'r'], ['MTD CO', 120, 'r'], ['LMTD CO', 120, 'r'], ['CO Gr.', 115, 'r']] : [['SL', 50, 'r'], ['RA Wallet', 150, 'l'], ['DSO', 215, 'l'], ['Agent Wallet', 150, 'l'], ['Agent Name', 240, 'l'], ['MTD Trx', 120, 'r']].concat(drop ? [['Yest %', 95, 'r']] : []).concat([['MTD %', 95, 'r'], ['Today Tgt', 115, 'r'], ['Today Ach', 115, 'r']]);
   const W = C.reduce((s, c) => s + c[1], 0) + 40, RH = 44, H = 150 + RH * (rows.length + 1) + 50;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
   g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H); g.fillStyle = '#bfe3ee'; g.fillRect(0, 0, W, 112);
-  const sc = $('dso').value ? 'DSO ' + dsoOf($('dso').value) : ME.role === 'dss' ? ME.dss : 'All DSOs';
-  g.fillStyle = '#13242e'; g.font = 'bold 34px system-ui,Segoe UI,Roboto,sans-serif'; g.fillText(BL[mode][0] + ' · ' + total + ' agents', 20, 48);
+  const sc = $('dso').value ? 'DSO ' + dsoOf($('dso').value) : dssSel() ? dssSel() : ME.role === 'dss' ? ME.dss : 'All DSOs';
+  g.fillStyle = '#13242e'; g.font = 'bold 34px system-ui,Segoe UI,Roboto,sans-serif'; g.fillText(shTitle() + ' · ' + total + ' agents', 20, 48);
   g.font = '22px system-ui,Segoe UI,Roboto,sans-serif'; g.fillStyle = '#34505c'; g.fillText((META.distributor || 'M/S SHAHID ENTERPRISE') + ' · ' + sc + ' · MTD on ' + fd(META.date) + ' · day ' + META.passed + '/' + META.days + (pages > 1 ? ' · page ' + page + '/' + pages : ''), 20, 88);
   const fit = (t, w) => { t = String(t == null ? '' : t); if (g.measureText(t).width <= w) return t; while (t.length && g.measureText(t + '…').width > w) t = t.slice(0, -1); return t + '…'; };
   let y = 130; g.fillStyle = '#13242e'; g.fillRect(20, y, W - 40, RH); g.font = 'bold 19px system-ui,Segoe UI,Roboto,sans-serif'; g.fillStyle = '#ffffff';
@@ -318,21 +341,22 @@ function snapCanvas(rows, page, pages, total) {
   rows.forEach((a, i) => {
     y += RH; g.fillStyle = i % 2 ? '#f4f7f2' : '#ffffff'; g.fillRect(20, y, W - 40, RH);
     const ok = a.tt > 0 ? a.td >= a.tt : null, sl = (page - 1) * 25 + i + 1;
-    const v = [sl, a.ra, dsoOf(a.ra), a.w, a.s, bdt(a.m)].concat(drop ? [pct(a.y)] : []).concat([pct(a.p), n0(a.tt), n0(a.td)]);
+    const gp = g => g == null || !isFinite(g) ? '–' : (g > 0 ? '+' : '') + (Math.round(g * 1000) / 10).toFixed(1) + '%';
+    const v = cc ? [sl, a.ra, dsoOf(a.ra), a.w, a.s, bdt(a.mi), a.li == null ? '–' : bdt(a.li), gp(ccg(a.mi, a.li)), bdt(a.mo), a.lo == null ? '–' : bdt(a.lo), gp(ccg(a.mo, a.lo))] : [sl, a.ra, dsoOf(a.ra), a.w, a.s, bdt(a.m)].concat(drop ? [pct(a.y)] : []).concat([pct(a.p), n0(a.tt), n0(a.td)]);
     x = 20; g.font = '19px system-ui,Segoe UI,Roboto,sans-serif';
-    C.forEach((c, j) => { const last = j === C.length - 1, isP = c[0] === 'MTD %';
-      g.fillStyle = last && ok != null ? (ok ? '#0a7d1f' : '#b42324') : isP ? (a.p >= 1 ? '#0a7d1f' : a.p >= .9 ? '#1f5fa8' : a.p >= .8 ? '#8a5a00' : '#b42324') : '#13242e';
-      if (isP || last) g.font = 'bold 19px system-ui,Segoe UI,Roboto,sans-serif'; else g.font = '19px system-ui,Segoe UI,Roboto,sans-serif';
+    C.forEach((c, j) => { const last = !cc && j === C.length - 1, isP = !cc && c[0] === 'MTD %', isG = cc && /Gr\./.test(c[0]);
+      g.fillStyle = isG ? (String(v[j]).charAt(0) === '+' ? '#0a7d1f' : String(v[j]).charAt(0) === '-' ? '#b42324' : '#13242e') : last && ok != null ? (ok ? '#0a7d1f' : '#b42324') : isP ? (a.p >= 1 ? '#0a7d1f' : a.p >= .9 ? '#1f5fa8' : a.p >= .8 ? '#8a5a00' : '#b42324') : '#13242e';
+      if (isP || last || isG) g.font = 'bold 19px system-ui,Segoe UI,Roboto,sans-serif'; else g.font = '19px system-ui,Segoe UI,Roboto,sans-serif';
       g.textAlign = c[2] === 'r' ? 'right' : 'left'; g.fillText(fit(v[j], c[1] - 16), c[2] === 'r' ? x + c[1] - 10 : x + 8, y + 29); x += c[1]; });
   });
   g.textAlign = 'left'; g.font = '17px system-ui,Segoe UI,Roboto,sans-serif'; g.fillStyle = '#5b6b74';
-  g.fillText('Today Ach green = reached today\'s target, red = not yet' + (drop ? ' · Yest % = MTD% the day before' : ''), 20, H - 18);
+  g.fillText(cc ? 'MTD vs same day last month (LMTD) · CI = Cash In, CO = Cash Out · ' + (CCL.find(x => x.k === CCP.list) || CCL[0]).s : 'Today Ach green = reached today\'s target, red = not yet' + (drop ? ' · Yest % = MTD% the day before' : ''), 20, H - 18);
   return cv;
 }
 function sharePictures() {
   const A = SHARE_A, pages = Math.ceil(A.length / 25) || 1, files = [];
   for (let p = 1; p <= pages; p++) { const cv = snapCanvas(A.slice((p - 1) * 25, p * 25), p, pages, A.length); files.push(new File([b64Blob(cv.toDataURL('image/png'), 'image/png')], fileName('png', pages > 1 ? p : 0), { type: 'image/png' })); }
-  shareFiles(files, BL[mode][0]);
+  shareFiles(files, shTitle());
 }
 /* tiny .xlsx writer (no library): one sheet, bold header, % and number formats */
 function crc32(u) { let c, t = crc32.t; if (!t) { t = crc32.t = []; for (let n = 0; n < 256; n++) { c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } } c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = t[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
@@ -364,10 +388,49 @@ function xlsxBlob(head, rows, widths, fmts) {
 }
 function shareExcel() {
   const A = SHARE_A, drop = mode === 'drop';
+  if (mode === 'cico') {
+    const H = [['SL', 6, ''], ['RA Wallet', 14, ''], ['DSO Name', 22, ''], ['Supervisor Name', 22, ''], ['Agent Wallet', 14, ''], ['Shop Name', 28, ''], ['Shop Address', 36, ''], ['MTD Cash In', 14, 'n'], ['LMTD Cash In', 14, 'n'], ['CI Growth', 10, '%'], ['MTD Cash Out', 14, 'n'], ['LMTD Cash Out', 14, 'n'], ['CO Growth', 10, '%'], ['MTD Trx', 14, 'n'], ['LMTD Trx', 14, 'n'], ['Trx Growth', 10, '%'], ['CI share', 9, '%'], ['Extra CI vs LM', 14, 'n'], ['MTD B2B Receive', 14, 'n']];
+    const rows = A.map((a, i) => { const d = META.dsos.find(x => x.ra === a.ra) || {}, lt = a.li == null ? null : a.li + (a.lo || 0); return [i + 1, a.ra, d.dso || '', a.dss || d.dss || '', a.w, a.s, a.ad, a.mi, a.li, ccg(a.mi, a.li), a.mo, a.lo, ccg(a.mo, a.lo), a.mi + a.mo, lt, ccg(a.mi + a.mo, lt), a.mi + a.mo ? a.mi / (a.mi + a.mo) : null, a.li == null ? null : a.mi - a.li, a.br]; });
+    shareFiles([new File([xlsxBlob(H.map(h => h[0]), rows, H.map(h => h[1]), H.map(h => h[2]))], fileName('xlsx'), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })], shTitle());
+    return;
+  }
   const H = [['SL', 6, ''], ['RA Wallet', 14, ''], ['DSO Name', 22, ''], ['Supervisor Name', 22, ''], ['Agent Wallet', 14, ''], ['Shop Name', 28, ''], ['Shop Address', 36, ''], ['MTD %', 9, '%']].concat(drop ? [['Yesterday MTD %', 11, '%']] : [])
     .concat([["Today's Target", 13, 'n'], ['Today Achievement', 13, 'n'], ['Today %', 9, '%'], ['MTD Achievement', 14, 'n'], ['LMTD', 13, 'n'], ['Growth vs LMTD', 11, '%'], ['Monthly Target', 14, 'n'], ['MTD Target (till today)', 14, 'n'], ['Needed today for 100%', 14, 'n']]);
   const rows = A.map((a, i) => { const d = META.dsos.find(x => x.ra === a.ra) || {}; return [i + 1, a.ra, d.dso || '', a.dss || d.dss || '', a.w, a.s, a.ad, a.p].concat(drop ? [a.y] : []).concat([a.tt, a.td, a.tt ? a.td / a.tt : null, a.m, a.l, a.g, a.t, a.mt, a.n100]); });
-  shareFiles([new File([xlsxBlob(H.map(h => h[0]), rows, H.map(h => h[1]), H.map(h => h[2]))], fileName('xlsx'), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })], BL[mode][0]);
+  shareFiles([new File([xlsxBlob(H.map(h => h[0]), rows, H.map(h => h[1]), H.map(h => h[2]))], fileName('xlsx'), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })], shTitle());
+}
+/* ---------- CI / CO growth (admin + manager only) ---------- */
+const CCP = { list: 'sus', open: '' };
+const CCL = [
+  { k: 'sus', t: '⚠ CI up 30%+, CO down', s: 'Cash In up more than 30% vs same day last month, Cash Out down (MTD CI ≥ ৳1 lakh)', f: a => a.li > 0 && a.lo > 0 && a.mi >= 100000 && a.mi / a.li - 1 > 0.30 && a.mo < a.lo, o: (a, b) => (b.mi - b.li) - (a.mi - a.li) },
+  { k: 'ci100', t: '100% Cash In', s: 'Only Cash In this month, no Cash Out (≥ ৳3 lakh)', f: a => a.mo === 0 && a.mi >= 300000, o: (a, b) => b.mi - a.mi },
+  { k: 'co100', t: '100% Cash Out', s: 'Only Cash Out this month, no Cash In (≥ ৳3 lakh)', f: a => a.mi === 0 && a.mo >= 300000, o: (a, b) => b.mo - a.mo }];
+const ccg = (m, l) => l ? (m - l) / l : null;
+const gtx = g => g == null || !isFinite(g) ? '–' : '<span class="' + (g > 0 ? 'up' : g < 0 ? 'dn' : '') + '">' + (g > 0 ? '▲' : g < 0 ? '▼' : '') + Math.abs(Math.round(g * 1000) / 10).toFixed(1) + '%</span>';
+function ccAggP(R) { const o = { n: R.length, mi: 0, li: 0, mo: 0, lo: 0, hasL: false }; R.forEach(a => { o.mi += a.mi || 0; o.mo += a.mo || 0; if (a.li != null) { o.hasL = true; o.li += a.li; o.lo += a.lo || 0; } }); CCL.forEach(L => o[L.k] = R.filter(L.f).length); return o; }
+function ccListTitle() { return (CCL.find(x => x.k === CCP.list) || CCL[0]).t.replace('⚠ ', ''); }
+function renderCicoP() {
+  const L = $('list'); $('note').hidden = true; $('route').hidden = true;
+  const all = baseAg();
+  if (!all.some(a => a.mi != null)) { L.innerHTML = '<div class="empty">Cash In / Cash Out data is not in the phone yet. On the laptop, open the new DASHBOARD.html and press ☁ Send to phone app.</div>'; return; }
+  const ra = $('dso').value, sv = dssSel(), T = ccAggP(all), hasL = T.hasL;
+  const scope = ra ? 'DSO ' + dsoOf(ra) : sv || 'All supervisors';
+  let h = '<div class="lh"><span>CI / CO growth · ' + esc(scope) + '</span></div>' + (hasL ? '' : '<div class="stale">Last month\'s Cash In / Cash Out is not loaded on the laptop, so growth can\'t be shown.</div>') +
+    '<div class="sm"><div class="tiles"><div class="tile t-good"><span>Cash In</span><strong style="font-size:17px">৳' + bdt(T.mi) + '</strong><em>' + gtx(ccg(T.mi, T.li)) + ' vs LMTD</em></div><div class="tile t-blue"><span>Cash Out</span><strong style="font-size:17px">৳' + bdt(T.mo) + '</strong><em>' + gtx(ccg(T.mo, T.lo)) + ' vs LMTD</em></div><div class="tile t-warn"><span>CI share</span><strong style="font-size:17px">' + (T.mi + T.mo ? Math.round(T.mi / (T.mi + T.mo) * 100) + '%' : '–') + '</strong><em>LM ' + (T.li + T.lo ? Math.round(T.li / (T.li + T.lo) * 100) + '%' : '–') + '</em></div></div></div>';
+  // breakdown: supervisors (nothing chosen) → DSOs (supervisor chosen)
+  if (!ra) {
+    const byDss = !sv, keys = byDss ? [...new Set(META.dsos.map(d => d.dss).filter(x => x && x !== 'No DSS'))].sort() : META.dsos.filter(d => d.dss === sv).map(d => d.ra);
+    const rows = keys.map(k => Object.assign({ k, name: byDss ? k : dsoOf(k) }, ccAggP(all.filter(a => byDss ? a.dss === k : a.ra === k)))).sort((a, b) => (ccg(b.mi, b.li) || -9) - (ccg(a.mi, a.li) || -9));
+    h += '<h3 class="sec">' + (byDss ? 'Supervisors' : 'DSOs of ' + esc(sv)) + ' <small style="font-weight:400;color:var(--mut)">· tap a row</small></h3><div style="overflow-x:auto"><table class="cct"><tr><th>' + (byDss ? 'Supervisor' : 'DSO') + '</th><th>CI</th><th>CI gr.</th><th>CO</th><th>CO gr.</th><th>Trx gr.</th><th>⚠</th><th>100% CI</th><th>100% CO</th></tr>' +
+      rows.map(r => '<tr data-ccp="' + esc((byDss ? 'dss:' : 'dso:') + r.k) + '"><td><b>' + esc(r.name) + '</b></td><td>' + bdt(r.mi) + '</td><td>' + gtx(ccg(r.mi, r.li)) + '</td><td>' + bdt(r.mo) + '</td><td>' + gtx(ccg(r.mo, r.lo)) + '</td><td>' + gtx(ccg(r.mi + r.mo, r.li + r.lo)) + '</td><td><b style="color:var(--bad)">' + r.sus + '</b></td><td>' + r.ci100 + '</td><td>' + r.co100 + '</td></tr>').join('') + '</table></div>';
+  }
+  // the three lists
+  h += '<div class="ccb">' + CCL.map(x => '<button data-ccl="' + x.k + '" class="' + (CCP.list === x.k ? 'on' : '') + '"><span>' + x.t + '</span><span>' + all.filter(x.f).length + ' ›</span></button>').join('') + '</div>';
+  const C = CCL.find(x => x.k === CCP.list) || CCL[0], A = all.filter(C.f).sort(C.o);
+  SHARE_A = A;
+  h += '<p class="small" style="margin:0 0 6px">' + esc(C.s) + '</p>' + (A.length ? '<div class="shr"><button class="btn wa" data-share="png">🖼 Send as picture</button><button class="btn" data-share="xlsx">📊 Excel</button></div>' : '') +
+    (A.length ? A.map((a, i) => '<div class="ag"><span class="small">' + (i + 1) + '</span><button class="open" data-open="' + esc(a.w) + '"><b>' + esc(a.s) + '</b><small>' + esc(a.w) + ' · DSO ' + esc(dsoOf(a.ra)) + ' · ' + esc(a.dss || '') + '</small><small>CI ৳' + bdt(a.mi) + ' (LM ' + (a.li == null ? '–' : bdt(a.li)) + ') ' + gtx(ccg(a.mi, a.li)) + '</small><small>CO ৳' + bdt(a.mo) + ' (LM ' + (a.lo == null ? '–' : bdt(a.lo)) + ') ' + gtx(ccg(a.mo, a.lo)) + ' · B2B in ৳' + bdt(a.br) + '</small></button><span class="pill p-warn">' + (a.mi + a.mo ? Math.round(a.mi / (a.mi + a.mo) * 100) : 0) + '% CI</span></div>').join('') : '<div class="empty">None</div>');
+  L.innerHTML = h;
 }
 function renderBand() {
   const L = $('list'), q = $('q').value.trim().toLowerCase(), ra = $('dso').value;
@@ -386,19 +449,20 @@ async function render() {
   LVM = on('lastVisit') ? lastVisitMap() : {};
   renderSum();
   const tb = document.querySelector('#mode [data-m="top"]'); if (tb) tb.textContent = ra ? 'Top 10' : 'Top 50';
+  if (mode === 'cico') return ALLV() ? renderCicoP() : (mode = 'top', render());
   if (BL[mode]) return renderBand();
   if (mode === 'notes') return renderNotes();
   if (!META) { L.innerHTML = ''; N.hidden = false; N.textContent = ME ? 'No data yet.' : ''; return; }
   if (!ra && mode !== 'top') { L.innerHTML = ''; N.hidden = false; N.textContent = 'Select the DSO whose route you are visiting.'; return; }
   N.hidden = true;
-  let A = (ra ? (AG[ra] || []) : Object.values(AG).flat()).filter(a => !q || (a.w + ' ' + a.s + ' ' + a.ad).toLowerCase().includes(q));
+  let A = baseAg().filter(a => !q || (a.w + ' ' + a.s + ' ' + a.ad).toLowerCase().includes(q));
   const home = !ra && mode === 'top', tsort = LS.get('tsort') || 'm';
   if (mode === 'top') A = ra ? A.slice().sort((a, b) => b.p - a.p).slice(0, 10) : A.slice().sort((a, b) => (b[tsort] || 0) - (a[tsort] || 0)).slice(0, 50);
   else if (mode === 'bottom') A = A.filter(a => a.t > 0).sort((a, b) => a.p - b.p).slice(0, 10);
   else if (mode === 'noloc') A = A.filter(a => !a.loc);
   else A = A.slice().sort((a, b) => b.p - a.p);
   const dn = r => { const x = META.dsos.find(d => d.ra === r); return x ? x.dso : ''; };
-  const hd = home ? '<div class="lh"><span>Top 50 · ' + (ALLV() ? 'whole distribution' : 'all my DSOs') + '</span></div><div class="seg" style="margin:6px 0 2px"><span class="small" style="align-self:center">Sort by</span><button data-tsort="m" class="' + (tsort === 'm' ? 'on' : '') + '">MTD transaction</button><button data-tsort="p" class="' + (tsort === 'p' ? 'on' : '') + '">MTD %</button></div>' : '';
+  const hd = home ? '<div class="lh"><span>Top 50 · ' + (dssSel() ? esc(dssSel()) : ALLV() ? 'whole distribution' : 'all my DSOs') + '</span></div><div class="seg" style="margin:6px 0 2px"><span class="small" style="align-self:center">Sort by</span><button data-tsort="m" class="' + (tsort === 'm' ? 'on' : '') + '">MTD transaction</button><button data-tsort="p" class="' + (tsort === 'p' ? 'on' : '') + '">MTD %</button></div>' : '';
   L.innerHTML = hd + (A.length ? A.map((a, i) => '<div class="ag">' + (a.loc ? '<input type="checkbox" aria-label="Add to route" data-sel="' + esc(a.w) + '"' + (sel[a.w] ? ' checked' : '') + '>' : '<span class="small">–</span>') +
     '<button class="open" data-open="' + esc(a.w) + '"><b>' + (home ? '#' + (i + 1) + ' ' : '') + esc(a.s) + '</b><small>' + esc(a.w) + (ra ? '' : ' · DSO ' + esc(dn(a.ra))) + ' · ' + esc(a.ad) + '</small><small>MTD ৳ ' + bdt(a.m) + ' · LMTD ' + (a.l == null ? '–' : '৳ ' + bdt(a.l)) + ' ' + gTxt(a.g) + '</small><small>Needed today for 100% ৳ ' + n0(a.n100) + (a.st ? ' · 🔥 ' + a.st + ' days 100%+' : '') + '</small>' + lvLine(a) + '</button>' + pill(a.p) + '</div>').join('') : '<div class="empty">None</div>');
   updRoute();
@@ -587,6 +651,8 @@ document.addEventListener('click', e => {
   const dn = e.target.closest('[data-dn]'); if (dn) { const k = dn.dataset.dn, v = dn.dataset.dv === '1', i = k.lastIndexOf('|'); dn.disabled = true; dn.textContent = '…';
     api({ action: 'setDone', token: ME.token, wallet: k.slice(0, i), finding: k.slice(i + 1), done: v }).then(r => { DONE = {}; (r.done || []).forEach(x => DONE[x.key] = x); toast(v ? '✔ Marked done' : 'Marked open again'); renderNotes(); }).catch(er => { toast('✖ ' + (/Unknown action/.test(er.message) ? 'Update Code.gs to version 1.4 first' : er.message), 7000); renderNotes(); }); return; }
   const nf = e.target.closest('[data-nf]'); if (nf) { nFind = nFind === +nf.dataset.nf ? -1 : +nf.dataset.nf; renderNotes(); return; }
+  const cl = e.target.closest('[data-ccl]'); if (cl) { CCP.list = cl.dataset.ccl; renderCicoP(); return; }
+  const cp = e.target.closest('[data-ccp]'); if (cp) { const v = cp.dataset.ccp; if (v.indexOf('dss:') === 0) { $('dss').value = v.slice(4); LS.set('dss', v.slice(4)); $('dso').value = ''; fillDso(); } else { $('dso').value = v.slice(4); LS.set('dso', v.slice(4)); } render(); return; }
   const shb = e.target.closest('[data-share]'); if (shb) { if (shb.dataset.share === 'png') sharePictures(); else shareExcel(); return; }
   const ts = e.target.closest('[data-tsort]'); if (ts) { LS.set('tsort', ts.dataset.tsort); render(); return; }
   const bb = e.target.closest('[data-band]'); if (bb) { const k = bb.dataset.band; mode = k === 'close' || mode === k ? 'top' : k; document.querySelectorAll('#mode button').forEach(b => b.classList.toggle('on', b.dataset.m === mode)); render(); if (BL[mode]) $('list').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
@@ -594,6 +660,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => { const s = e.target.closest('[data-sel]'); if (!s) return; const a = Object.values(AG).flat().find(x => x.w === s.dataset.sel); if (s.checked) { if (Object.keys(sel).length >= 10) { s.checked = false; toast('Max 10 shops per route'); return; } sel[a.w] = a.loc; } else delete sel[a.w]; updRoute(); });
 $('dso').onchange = () => { LS.set('dso', $('dso').value); sel = {}; render(); };
+$('dss').onchange = () => { LS.set('dss', $('dss').value); $('dso').value = ''; LS.set('dso', ''); fillDso(); sel = {}; render(); };
 $('q').oninput = () => render();
 $('menuBtn').onclick = () => { $('acct').innerHTML = ME ? 'Logged in as <b>' + esc(ME.user) + '</b>' + (ME.role === 'admin' ? ' (all DSOs)' : ME.role === 'manager' ? ' (manager · all DSOs, view only)' : ' · ' + esc(ME.dss) + ' (own DSOs only)') + '<br>Data: ' + (META ? fd(META.date) : '–') : ''; const q = LS.get('queue') || []; $('qInfo').textContent = q.length ? '⏳ ' + q.length + ' note(s) waiting for internet' : ''; $('menu').hidden = false; };
 $('reload').onclick = () => { $('menu').hidden = true; loadData(); };
