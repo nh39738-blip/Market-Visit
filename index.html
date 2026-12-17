@@ -38,7 +38,7 @@ select,input[type=search],input[type=number],textarea{width:100%;min-height:46px
   <div class="ctl">
     <select id="dss" aria-label="Supervisor" hidden></select>
     <select id="dso" aria-label="DSO"></select>
-    <div class="seg" id="mode"><button data-m="top" class="on">Top 50</button><button data-m="bottom">Bottom 10</button><button data-m="all">All</button><button data-m="notes">My notes today</button><button data-m="cico" hidden>CI / CO</button></div>
+    <div class="seg" id="mode"><button data-m="top" class="on">Top 50</button><button data-m="bottom">Bottom 10</button><button data-m="all">All</button><button data-m="notes">My Report</button><button data-m="cico" hidden>CI / CO</button></div>
     <input type="search" id="q" placeholder="Wallet, shop or market name">
   </div>
 </div></header>
@@ -288,7 +288,7 @@ async function loadData() {
 let TEAM = false, nDays = 0, nWho = '', nFind = -1;
 const dayBack = k => { const d = new Date(); d.setDate(d.getDate() - k); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 async function loadMyNotes() { const adm = ME && (ME.role === 'admin' || ME.role === 'manager'); try { const r = await api({ action: 'myNotes', token: ME.token, since: [dayBack(30), today().slice(0, 8) + '01'].sort()[0], all: adm }); TEAM = !!r.team; DONE = {}; (r.done || []).forEach(x => DONE[x.key] = x); NOTES = {}; r.notes.forEach(n => NOTES[n.id] = n); } catch (e) {}
-  const mb = document.querySelector('#mode [data-m="notes"]'); if (mb) { mb.textContent = TEAM ? 'Team notes' : 'My notes today'; mb.hidden = false; } (LS.get('queue') || []).forEach(q => NOTES[q.note.id] = Object.assign({ verdict: '⏳ waiting for internet' }, q.note)); }
+  const mb = document.querySelector('#mode [data-m="notes"]'); if (mb) { mb.textContent = TEAM ? 'Field Report' : 'My Report'; mb.hidden = false; } (LS.get('queue') || []).forEach(q => NOTES[q.note.id] = Object.assign({ verdict: '⏳ waiting for internet' }, q.note)); }
 function sub() { $('sub').textContent = META ? (ME ? (ME.role === 'admin' ? 'All DSOs' : ME.role === 'manager' ? 'All DSOs · view only' : ME.dss) + ' · ' : '') + 'data ' + fd(META.date) + ' · day ' + META.passed + '/' + META.days + (META.liveDate ? ' · today = ' + fd(META.liveDate) : '') : (ME ? (ME.role === 'admin' ? 'All DSOs' : ME.dss) + ' · ' : '') + 'No data in the Google Sheet yet — send it from the laptop dashboard'; }
 const dssSel = () => ($('dss') && !$('dss').hidden) ? $('dss').value : '';
 function fillDss() {
@@ -626,7 +626,7 @@ function renderNotes() {
   $('note').hidden = true;
   if (!TEAM) {
     const t = Object.values(NOTES).filter(n => n.date === today()).sort((a, b) => a.time < b.time ? 1 : -1);
-    $('list').innerHTML = '<div class="k"><span>Today ' + t.length + ' visit notes</span><em>Sent straight to the Google Sheet</em></div>' + (t.length ? t.map(n => '<div class="ag"><span class="small">' + esc(n.time) + '</span><button class="open" data-open="' + esc(n.wallet) + '"><b>' + esc(n.shop) + '</b><small>' + esc(n.wallet) + ' · ' + esc(n.dso) + '</small><small>' + esc(n.verdict || '') + (n.dist != null ? ' · ' + n.dist + ' m from shop' : '') + '</small></button><span></span></div>').join('') : '<div class="empty">No notes today yet</div>');
+    $('list').innerHTML = '<div class="k"><span>My Report · today ' + t.length + ' visit notes</span><em>Sent straight to the Google Sheet</em></div>' + (t.length ? t.map(n => '<div class="ag"><span class="small">' + esc(n.time) + '</span><button class="open" data-open="' + esc(n.wallet) + '"><b>' + esc(n.shop) + '</b><small>' + esc(n.wallet) + ' · ' + esc(n.dso) + '</small><small>' + esc(n.verdict || '') + (n.dist != null ? ' · ' + n.dist + ' m from shop' : '') + '</small></button><span></span></div>').join('') : '<div class="empty">No notes today yet</div>');
     return;
   }
   // admin: everyone's notes, filter by person and period, with the same summary as the dashboard
@@ -693,7 +693,7 @@ function renderNotes() {
     ['other', '📈', 'More transactions on other MFS than on ours', n => oth(n) > proj(n._a)]
   ].map(f => { const rows = L.filter(f[3]), isD = n => on('done') && DONE[n.wallet + '|' + f[0]] && locDay(DONE[n.wallet + '|' + f[0]].at) >= n.date; return { id: f[0], i: f[1], h: f[2], rows: rows, open: rows.filter(n => !isD(n)), isD: isD }; }).filter(f => f.rows.length).sort((a, b) => b.open.length - a.open.length);
   const peak = (() => { const c = {}; L.forEach(n => (Array.isArray(n.footfall) ? n.footfall : n.footfall ? [n.footfall] : []).forEach(x => c[x] = (c[x] || 0) + 1)); const k = Object.keys(c).sort((a, b) => c[b] - c[a]); return k.length ? k[0] + ' (' + c[k[0]] + ')' : '–'; })();
-  const head = '<div class="k"><span>Team notes · ' + (nWho || 'everyone') + (dsoName ? ' · DSO ' + esc(dsoName) : '') + '</span><em>' + (VIEWONLY() ? 'View only — you can read every note but not change anything.' : 'Only you and the manager see everyone\'s notes. Each supervisor sees only their own.') + '</em></div>' +
+  const head = '<div class="k"><span>Field Report · ' + (nWho || 'everyone') + (dsoName ? ' · DSO ' + esc(dsoName) : '') + '</span><em>' + (VIEWONLY() ? 'View only — you can read every note but not change anything.' : 'Only you and the manager see everyone\'s notes. Each supervisor sees only their own.') + '</em></div>' +
     '<div class="seg">' + [[0, 'Today'], [7, '7 days'], [30, '30 days']].map(x => '<button data-nd="' + x[0] + '" class="' + (nDays === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('') + '</div>' +
     '<div class="seg"><button data-nw="" class="' + (!nWho ? 'on' : '') + '">Everyone (' + inP.length + ')</button>' + people.map(p => '<button data-nw="' + esc(p) + '" class="' + (nWho === p ? 'on' : '') + '">' + esc(p) + ' (' + (cnt[p] || 0) + ')</button>').join('') + '</div>' +
     '<div class="sm"><div class="tiles"><div class="tile t-blue"><span>Visits</span><strong>' + t.length + '</strong><em>' + L.length + ' agents</em></div><div class="tile t-good"><span>At shop</span><strong>' + t.filter(n => V(n) === 'ok').length + '</strong><em>rate ' + rate({ n: t.length, ok: t.filter(n => V(n) === 'ok').length, na: t.filter(n => V(n) === 'na').length }) + '</em></div><div class="tile t-warn"><span>Peak customer time</span><strong style="font-size:15px">' + esc(peak) + '</strong><em>&nbsp;</em></div></div>' +
