@@ -139,6 +139,12 @@ select,input[type=search],input[type=number],textarea{width:100%;min-height:46px
 .fall{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:8px;border:1px solid transparent;border-radius:12px;padding:10px 12px;background:color-mix(in srgb,var(--bad) 13%,transparent);color:var(--bad);font-weight:700;cursor:pointer}
 .fall.on{border-color:var(--ink)}
 .lh{margin-bottom:2px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700}
+.mvl{color:var(--ink)!important;font-weight:600;margin-top:2px}
+.mvc .mvb{margin:2px 0;font-size:15px}.mvc .mvb b{font-size:20px}.mvc .up{color:var(--good);font-weight:700}.mvc .dn{color:var(--bad);font-weight:700}
+.mvin,.mvout{border-radius:10px;padding:6px 10px;margin-top:6px}.mvin{background:color-mix(in srgb,var(--good) 12%,transparent)}.mvout{background:color-mix(in srgb,var(--bad) 11%,transparent)}
+.mvin h3,.mvout h3{font-size:13px;margin:2px 0 4px}.mvin h3{color:var(--good)}.mvout h3{color:var(--bad)}
+.mvr{display:flex;justify-content:space-between;width:100%;background:none;border:0;border-top:1px solid color-mix(in srgb,var(--ink) 8%,transparent);padding:7px 0;font:inherit;font-size:14px;color:var(--ink);cursor:pointer;text-align:left}
+.seg.pd{margin:0 0 8px}
 .pbar{position:sticky;top:0;z-index:5;background:var(--sea);padding:12px 14px;display:flex;gap:10px;align-items:center}.pbar h2{font-size:17px;flex:1;margin:0;line-height:1.25}
 .drill .lh button[data-band="close"],.drill [data-vsclose]{display:none}
 .lh button{white-space:nowrap;flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 12px;font-weight:600;cursor:pointer}
@@ -333,6 +339,25 @@ function fillDso() {
   s.innerHTML = '<option value="">— Select DSO —</option>' + ds.map(d => '<option value="' + esc(d.ra) + '">' + esc(d.dso) + ' (' + (AG[d.ra] || []).length + ')</option>').join('');
   s.value = ds.some(d => d.ra === keep) ? keep : '';
 }
+const BN = ['100%+', '90–99%', '80–89%', 'Below 80%'], BK = { b100: 0, b90: 1, b80: 2 };
+const bIdx = v => v == null ? -1 : v >= 1 ? 0 : v >= .9 ? 1 : v >= .8 ? 2 : 3;
+let MVS = { f: 0, t: 0 };
+function mvOf(A, k) { const ins = [], outs = []; [0, 1, 2, 3].forEach(j => { if (j === k) return;
+  const i = A.filter(a => bIdx(a.y) === j && bIdx(a.p) === k).length, o = A.filter(a => bIdx(a.y) === k && bIdx(a.p) === j).length;
+  if (i) ins.push([j, i]); if (o) outs.push([j, o]); });
+  return { ins, outs, si: ins.reduce((s, x) => s + x[1], 0), so: outs.reduce((s, x) => s + x[1], 0), stay: A.filter(a => bIdx(a.y) === k && bIdx(a.p) === k).length,
+    y: A.filter(a => bIdx(a.y) === k).length, t: A.filter(a => bIdx(a.p) === k).length }; }
+function mvCard(A, k) { const m = mvOf(A, k), row = (j, n, inn) => '<button class="mvr" data-mv="' + (inn ? j + '|' + k : k + '|' + j) + '"><span>' + (inn ? (j < k ? 'came down from ' : 'came up from ') : (j < k ? 'went up to ' : 'went down to ')) + BN[j] + '</span><b>' + n + ' ›</b></button>';
+  return '<div class="sm mvc"><h2>Movement since yesterday <small>' + BN[k] + '</small></h2><p class="mvb">Yesterday <b>' + m.y + '</b> → Today <b>' + m.t + '</b> <span class="' + (m.t >= m.y ? 'up' : 'dn') + '">' + (m.t >= m.y ? '▲' : '▼') + Math.abs(m.t - m.y) + '</span></p><p class="small" style="margin:0 0 6px">' + m.stay + ' agents stayed in this band</p>' +
+    '<div class="mvin"><h3>＋ ' + m.si + ' came in</h3>' + (m.ins.map(x => row(x[0], x[1], true)).join('') || '<p class="small">nobody</p>') + '</div><div class="mvout"><h3>− ' + m.so + ' went out</h3>' + (m.outs.map(x => row(x[0], x[1], false)).join('') || '<p class="small">nobody</p>') + '</div></div>'; }
+function renderMv() {
+  const L = $('list'), adm = ALLV(); $('note').hidden = true;
+  const A = scopeAg().filter(a => bIdx(a.y) === MVS.f && bIdx(a.p) === MVS.t).sort((a, b) => MVS.t < MVS.f ? b.p - a.p : a.p - b.p); SHARE_A = A;
+  L.innerHTML = '<div class="lh"><span>' + esc(mvTitle()) + '</span></div><p class="small" style="margin:0 0 6px">Were ' + BN[MVS.f] + ' yesterday, ' + BN[MVS.t] + ' today</p>' +
+    (A.length && adm ? '<div class="shr"><button class="btn wa" data-share="png">🖼 Send as picture</button><button class="btn" data-share="xlsx">📊 Excel</button></div>' : '') +
+    (A.length ? A.map((a, i) => '<div class="ag"><span class="small">' + (i + 1) + '</span><button class="open" data-open="' + esc(a.w) + '"><b>' + esc(a.s) + '</b><small>' + esc(a.w) + ' · DSO ' + esc(dsoOf(a.ra)) + (a.dss ? ' · ' + esc(a.dss) : '') + '</small><small>Yesterday ' + pct(a.y) + ' → today ' + pct(a.p) + ' · MTD ৳ ' + bdt(a.m) + '</small></button>' + pill(a.p) + '</div>').join('') : '<div class="empty">None</div>');
+}
+const mvTitle = () => BN[MVS.f] + ' → ' + BN[MVS.t] + ' · ' + scopeAg().filter(a => bIdx(a.y) === MVS.f && bIdx(a.p) === MVS.t).length;
 const BL = { b100: ['100%+', a => a.p >= 1], b90: ['90–99%', a => a.p >= .9 && a.p < 1], b80: ['80–89%', a => a.p >= .8 && a.p < .9], drop: ['Fell below 100% since yesterday', a => a.y != null && a.y >= 1 && a.p < 1] };
 const yB = (a, lo, hi) => a.y != null && a.y >= lo && a.y < hi;
 function baseAg() { const ra = $('dso').value, sv = dssSel(); return ra ? (AG[ra] || []) : Object.values(AG).flat().filter(a => !sv || a.dss === sv); }
@@ -371,7 +396,7 @@ function renderSum() {
   const A = scopeAg(), ra = $('dso').value, d = ra && META.dsos.find(x => x.ra === ra);
   const hasY = A.some(a => a.y != null);
   const t = (k, cls, lo, hi) => { const n = A.filter(BL[k][1]).length, ny = A.filter(a => yB(a, lo, hi)).length, df = n - ny;
-    return '<button class="tile ' + cls + (mode === k ? ' on' : '') + '" data-band="' + k + '"><span>' + BL[k][0] + '</span><strong>' + n + '</strong><em>' + (hasY ? (df === 0 ? 'same as yday' : (df > 0 ? '▲ ' : '▼ ') + Math.abs(df) + ' vs yday') : '&nbsp;') + '</em></button>'; };
+    return '<button class="tile ' + cls + (mode === k ? ' on' : '') + '" data-band="' + k + '"><span>' + BL[k][0] + '</span><strong>' + n + '</strong><em>' + (hasY ? (df === 0 ? 'same as yday' : (df > 0 ? '▲ ' : '▼ ') + Math.abs(df) + ' vs yday') : '&nbsp;') + '</em>' + (hasY && ALLV() ? (m => '<em class="mvl">+' + m.si + ' in · −' + m.so + ' out</em>')(mvOf(A, BK[k])) : '') + '</button>'; };
   const dr = A.filter(BL.drop[1]).length;
   const old = on('stale') && META.date ? dDiff(today(), META.date) : 0;
   const vc = ME.role === 'dss' ? vsCard() : '';
@@ -383,7 +408,7 @@ let SHARE_A = [];
 const dsoOf = r => { const x = META.dsos.find(d => d.ra === r); return x ? x.dso : ''; };
 function b64Blob(dataUrl, type) { const b = atob(dataUrl.split(',')[1]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Blob([u], { type }); }
 const shTitle = () => SNAPX[mode] ? wName() : mode === 'gr' ? grTitle() : mode === 'vis' ? vsTitle() : mode === 'cico' ? ccListTitle() + ' (Cash In / Cash Out)' : BL[mode][0];
-function fileName(ext, part) { const sc = (mode === 'need' ? 'list' : mode === 'vis' && VS.sup ? VS.sup : $('dso').value ? dsoOf($('dso').value) : dssSel() ? dssSel() : ME.role === 'dss' ? ME.dss : 'All DSOs').replace(/[^A-Za-z0-9]+/g, '_'); return (SNAPX[mode] ? wName() : mode === 'gr' ? grTitle() : mode === 'vis' ? VSK[VS.k][0] : mode === 'cico' ? 'CICO_' + ccListTitle() : BL[mode][0]).replace(/[^A-Za-z0-9]+/g, '_').replace(/_+$/, '') + '_' + sc + '_' + META.date + (part ? '_' + part : '') + '.' + ext; }
+function fileName(ext, part) { const sc = (mode === 'need' || mode === 'mv' ? 'list' : mode === 'vis' && VS.sup ? VS.sup : $('dso').value ? dsoOf($('dso').value) : dssSel() ? dssSel() : ME.role === 'dss' ? ME.dss : 'All DSOs').replace(/[^A-Za-z0-9]+/g, '_'); return (SNAPX[mode] ? wName() : mode === 'gr' ? grTitle() : mode === 'vis' ? VSK[VS.k][0] : mode === 'cico' ? 'CICO_' + ccListTitle() : BL[mode][0]).replace(/[^A-Za-z0-9]+/g, '_').replace(/_+$/, '') + '_' + sc + '_' + META.date + (part ? '_' + part : '') + '.' + ext; }
 async function shareFiles(files, title) {
   try { if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, title }); return; } }
   catch (e) { if (e && e.name === 'AbortError') return; }
@@ -549,7 +574,8 @@ function renderBand() {
   let A = scopeAg().filter(BL[mode][1]).filter(a => !q || (a.w + ' ' + a.s + ' ' + a.ad).toLowerCase().includes(q));
   A = mode === 'drop' ? A.sort((a, b) => b.y - a.y) : A.sort((a, b) => mode === 'b100' ? b.p - a.p : b.p - a.p);
   const dn = r => { const x = META.dsos.find(d => d.ra === r); return x ? x.dso : ''; };
-  L.innerHTML = '<div class="lh"><span>' + BL[mode][0] + ' · ' + A.length + '</span><button data-band="close">✕ Close</button></div>' + (A.length && (ME.role === 'admin' || ME.role === 'manager' || ra) ? '<div class="shr"><button class="btn wa" data-share="png">🖼 Send as picture</button>' + (ME.role === 'admin' || ME.role === 'manager' ? '<button class="btn" data-share="xlsx">📊 Excel</button>' : '') + '</div>' : '') + (A.length ? A.map(a => '<div class="ag">' + (a.loc ? '<input type="checkbox" aria-label="Add to route" data-sel="' + esc(a.w) + '"' + (sel[a.w] ? ' checked' : '') + '>' : '<span class="small">–</span>') +
+  const mvc = ALLV() && BK[mode] != null && scopeAg().some(a => a.y != null) ? mvCard(scopeAg(), BK[mode]) : '';
+  L.innerHTML = mvc + '<div class="lh"><span>' + BL[mode][0] + ' · ' + A.length + '</span><button data-band="close">✕ Close</button></div>' + (A.length && (ME.role === 'admin' || ME.role === 'manager' || ra) ? '<div class="shr"><button class="btn wa" data-share="png">🖼 Send as picture</button>' + (ME.role === 'admin' || ME.role === 'manager' ? '<button class="btn" data-share="xlsx">📊 Excel</button>' : '') + '</div>' : '') + (A.length ? A.map(a => '<div class="ag">' + (a.loc ? '<input type="checkbox" aria-label="Add to route" data-sel="' + esc(a.w) + '"' + (sel[a.w] ? ' checked' : '') + '>' : '<span class="small">–</span>') +
     '<button class="open" data-open="' + esc(a.w) + '"><b>' + esc(a.s) + '</b><small>' + esc(a.w) + (ra ? '' : ' · DSO ' + esc(dn(a.ra))) + ' · ' + esc(a.ad) + '</small><small>MTD ৳ ' + bdt(a.m) + ' · LMTD ' + (a.l == null ? '–' : '৳ ' + bdt(a.l)) + ' ' + gTxt(a.g) + '</small><small>Needed today for 100% ৳ ' + n0(a.n100) + (mode === 'drop' ? ' · yesterday ' + pct(a.y) : '') + '</small>' + lvLine(a) + '</button>' + pill(a.p) + '</div>').join('') : '<div class="empty">None</div>');
   SHARE_A = A;
   updRoute();
@@ -567,6 +593,7 @@ async function render() {
   if (mode === 'cico') return ALLV() ? renderCicoP() : (mode = 'home', render());
   if (mode === 'vis') return renderVis();
   if (mode === 'need') return renderNeed();
+  if (mode === 'mv') return renderMv();
   if (mode === 'watch') return META ? renderWatch() : (L.innerHTML = '');
   if (mode === 'wfb') return ALLV() && META ? renderWfb() : (mode = 'home', render());
   if (mode === 'gr') return renderGr();
@@ -820,11 +847,13 @@ const WL = [
   { k: 'k2', i: 1, c: 'w2', t: 'B2B yesterday, no transaction yesterday', sh: 'B2B, no trx', r: ['Shop closed after B2B', 'Float kept for tomorrow', 'No customers', 'Agent sick / away', 'Using other MFS', 'Other'] },
   { k: 'k3', i: 2, c: 'w3', t: 'Transaction yesterday, no B2B yesterday', sh: 'Trx, no B2B (day)', r: ['Enough float already', 'Took e-money from another agent', 'B2B by another DSO', 'Other'] },
   { k: 'k4', i: 3, c: 'w4', t: 'Transaction this month, no B2B all month', sh: 'Trx, no B2B (month)', r: ['Took e-money from another agent', 'Buys e-money from market', 'Enough float already', 'Other'] }];
-let WK = 'k1', WFB = [], WFB_OLD = false, WF = { d: 0, sup: '' }, wform = null;
+let WK = 'k1', WST = 'p', WFB = [], WFB_OLD = false, WF = { d: 0, sup: '' }, wform = null;
 const wlOf = k => WL.find(x => x.k === k) || WL[0];
 const wDays = (a, k) => a.wk ? a.wk[wlOf(k).i] || 0 : 0;
 const wRows = (A, k) => A.filter(a => wDays(a, k) > 0).sort((x, y) => wDays(y, k) - wDays(x, k) || ((y.m || 0) + (y.bal || 0)) - ((x.m || 0) + (x.bal || 0)));
 const wTag = d => d >= 3 ? '<span class="rp r3">' + d + ' days</span>' : d === 2 ? '<span class="rp r2">2 days</span>' : '';
+const fbPlain = f => [f.reason, f.text].filter(Boolean).join(' · ');
+const fbTxt = f => (f.reason ? esc(f.reason) + (f.text ? ' · ' : '') : '') + (f.text ? '“' + esc(f.text) + '”' : '');
 const fbFor = (w, k) => WFB.filter(f => f.wallet === w && f.list === k).sort((x, y) => x.at < y.at ? 1 : -1)[0];
 const fbToday = (w, k) => WFB.some(f => f.wallet === w && f.list === k && f.date === META.date);
 async function loadWfb() { if (!ME) return; try { const r = await api({ action: 'myWfb', token: ME.token, since: [dayBack(30), today().slice(0, 8) + '01'].sort()[0] }); WFB = r.fb || []; WFB_OLD = false; } catch (e) { if (/Unknown action/.test(e.message)) WFB_OLD = true; } }
@@ -839,42 +868,42 @@ function renderWatch() {
   const L = $('list'), A = baseAg(), adm = ALLV(), ra = $('dso').value, sv = dssSel(); $('note').hidden = true; $('route').hidden = true;
   if (!A.some(a => 'wk' in a)) { L.innerHTML = '<div class="empty">Daily Watch data is not in the phone yet. On the laptop, open the new DASHBOARD.html and press ☁ Send to phone app.</div>'; SHARE_A = []; return; }
   const scope = ra ? 'DSO ' + dsoOf(ra) : sv || (adm ? 'All DSOs' : 'All my DSOs');
-  let h = '<div class="sm"><h2>Daily Watch <small>' + esc(scope) + ' · data ' + fd(META.date) + '</small></h2>' + (META.wd && !META.wd.ok ? '<div class="stale">Yesterday\'s B2B is not in the DTR of ' + fd(META.date) + ', so lists 2 and 3 are empty.</div>' : '') + '<div class="wt">' +
+  let h = (WFB_OLD && !VIEWONLY() ? '<div class="stale" style="font-size:14px">✍ Feedback is switched off: the Google Sheet\'s Apps Script is still the old version. ' + (ME.role === 'admin' ? 'Paste the new Code.gs in Apps Script → Deploy → Manage deployments → ✏️ → New version → Deploy, then refresh.' : 'Please tell the admin to update the Apps Script.') + '</div>' : '') +
+    '<div class="sm"><h2>Daily Watch <small>' + esc(scope) + ' · data ' + fd(META.date) + '</small></h2>' + (META.wd && !META.wd.ok ? '<div class="stale">Yesterday\'s B2B is not in the DTR of ' + fd(META.date) + ', so lists 2 and 3 are empty.</div>' : '') + '<div class="wt">' +
     WL.map(x => { const R = wRows(A, x.k), r3 = R.filter(a => wDays(a, x.k) >= 3).length, r2 = R.filter(a => wDays(a, x.k) === 2).length, fb = R.filter(a => fbToday(a.w, x.k)).length;
       return '<button class="wtile ' + x.c + (WK === x.k ? ' on' : '') + '" data-wk="' + x.k + '"><span>' + x.t + '</span><strong>' + R.length + '</strong><em>' + (r3 ? '🔴 ' + r3 + ' 3+ days' : '') + (r2 ? (r3 ? ' · ' : '') + '🟠 ' + r2 + ' 2 days' : '') + (r3 || r2 ? '' : 'no repeats') + '</em><em>✍ ' + fb + ' feedback</em></button>'; }).join('') + '</div></div>';
-  const x = wlOf(WK), R = wRows(A, WK); SHARE_A = R;
+  const x = wlOf(WK), R0 = wRows(A, WK), nD = R0.filter(a => fbToday(a.w, WK)).length, R = R0.filter(a => (WST === 'd') === fbToday(a.w, WK)); SHARE_A = R;
   const byD = {}; R.filter(a => wDays(a, WK) >= 2).forEach(a => { const n = dsoOf(a.ra); byD[n] = (byD[n] || 0) + 1; });
   const rep = Object.keys(byD).sort((p, q) => byD[q] - byD[p]).map(n => esc(n) + ' ' + byD[n]).join(' · ');
-  h += '<div class="lh"><span>' + esc(x.t) + ' · ' + R.length + '</span></div>' + (rep ? '<p class="small" style="margin:0 0 6px">Repeats (2+ days) by DSO: ' + rep + '</p>' : '') +
+  h += '<div class="lh"><span>' + esc(x.t) + ' · ' + R0.length + '</span></div><div class="seg pd"><button data-wst="p" class="' + (WST === 'p' ? 'on' : '') + '">Pending ' + (R0.length - nD) + '</button><button data-wst="d" class="' + (WST === 'd' ? 'on' : '') + '">Done ' + nD + '</button></div>' + (rep ? '<p class="small" style="margin:0 0 6px">Repeats (2+ days) by DSO: ' + rep + '</p>' : '') +
     (R.length ? '<div class="shr"><button class="btn wa" data-share="png">🖼 Send as picture</button>' + (adm ? '<button class="btn" data-share="xlsx">📊 Excel</button>' : '') + '</div>' : '') +
     (R.length ? R.map((a, i) => { const f = fbFor(a.w, WK), td = f && f.date === META.date;
       return '<div class="ag wag"><span class="small">' + (i + 1) + '</span><button class="open" data-open="' + esc(a.w) + '"><b>' + esc(a.s) + ' ' + wTag(wDays(a, WK)) + '</b><small>' + esc(a.w) + ' · DSO ' + esc(dsoOf(a.ra)) + (ra ? '' : ' · ' + esc(a.dss || '')) + '</small><small>' + wDetail(a, WK) + '</small>' +
-        (f ? '<small class="fbd' + (td ? '' : ' old') + '">' + (td ? '✔ ' : 'Last ') + 'feedback ' + fd(f.date) + ' · ' + esc(f.by) + ': ' + esc(f.reason) + (f.text ? ' · “' + esc(f.text) + '”' : '') + '</small>' : '') + '</button>' +
-        (VIEWONLY() || WFB_OLD ? '' : '<button class="fbb" data-wfb="' + esc(a.w) + '">' + (td ? '✍ Update' : '✍ Feedback') + '</button>') + '</div>'; }).join('') : '<div class="empty">No agents in this list.</div>') +
-    (WFB_OLD ? '<p class="small">Feedback needs Code.gs 1.6 — ask the admin to update the Apps Script.</p>' : '');
+        (f ? '<small class="fbd' + (td ? '' : ' old') + '">' + (td ? '✔ ' : 'Last ') + 'feedback ' + fd(f.date) + ' · ' + esc(f.by) + ': ' + fbTxt(f) + '</small>' : '') + '</button>' +
+        (VIEWONLY() || WFB_OLD ? '' : '<button class="fbb" data-wfb="' + esc(a.w) + '">' + (td ? '✍ Update' : '✍ Feedback') + '</button>') + '</div>'; }).join('') : '<div class="empty">' + (R0.length ? (WST === 'p' ? '✔ Feedback given for every agent on this list.' : 'No feedback yet for this data day.') : 'No agents in this list.') + '</div>') +
+    '';
   L.innerHTML = h;
 }
 function openWform(w) {
   const a = Object.values(AG).flat().find(x => x.w === w); if (!a) return; const x = wlOf(WK);
   wform = { a, list: WK, days: wDays(a, WK), reason: '', text: '' };
   const draw = () => { $('wBody').innerHTML = '<p class="small">' + esc(a.s) + ' · ' + esc(a.w) + ' · DSO ' + esc(dsoOf(a.ra)) + '</p><div class="iss ' + x.c + '">' + esc(x.t) + (wform.days >= 2 ? ' · ' + wform.days + ' days in a row' : '') + '<br><small>' + wDetail(a, WK) + '</small></div>' +
-    '<div class="q"><label>Reason</label><div class="chips">' + x.r.map(o => '<button type="button" data-wr="' + esc(o) + '" class="' + (wform.reason === o ? 'on' : '') + '">' + esc(o) + '</button>').join('') + '</div></div>' +
-    '<div class="q"><label>Details</label><textarea rows="3" id="wText" placeholder="e.g. Owner at a wedding, shop opens again Thursday">' + esc(wform.text) + '</textarea></div>'; };
+    '<div class="q"><label>Feedback — why is this agent on the list?</label><textarea rows="5" id="wText" placeholder="Write what you found, e.g. Owner was at a wedding, shop opens again Thursday">' + esc(wform.text) + '</textarea></div>'; };
   wform.draw = draw; draw(); $('wform').hidden = false; $('wform').scrollTop = 0;
 }
 $('wBody').addEventListener('click', e => { const b = e.target.closest('[data-wr]'); if (!b) return; wform.text = ($('wText') || {}).value || ''; wform.reason = wform.reason === b.dataset.wr ? '' : b.dataset.wr; wform.draw(); });
 $('wSave').onclick = async () => {
   if (!wform) return; const t = ($('wText') || {}).value || '';
-  if (!wform.reason) { toast('✖ Choose a reason first', 5000); return; }
+  if (!t.trim()) { toast('✖ Write the feedback first', 5000); return; }
   $('wSave').disabled = true; $('wSave').textContent = 'Sending…';
-  try { const r = await api({ action: 'wfb', token: ME.token, fb: { wallet: wform.a.w, list: wform.list, reason: wform.reason, text: t.trim(), date: META.date, days: wform.days } }); WFB.push(r.fb); toast('✔ Feedback sent', 4000); $('wform').hidden = true; render(); }
-  catch (e) { toast('✖ ' + (/fetch|network|Load failed/i.test(e.message) ? 'No internet — try again when online' : /Unknown action/.test(e.message) ? 'Update Code.gs to 1.6' : e.message), 7000); }
+  try { const r = await api({ action: 'wfb', token: ME.token, fb: { wallet: wform.a.w, list: wform.list, text: t.trim(), date: META.date, days: wform.days } }); WFB.push(r.fb); toast('✔ Feedback sent', 4000); $('wform').hidden = true; render(); }
+  catch (e) { toast('✖ ' + (/fetch|network|Load failed/i.test(e.message) ? 'No internet — try again when online' : /Unknown action|Choose a reason/.test(e.message) ? 'The Google Sheet script is old — admin must deploy the new Code.gs' : e.message), 7000); }
   $('wSave').disabled = false; $('wSave').textContent = '✔ Submit feedback';
 };
 /* Watch Feedback (admin + manager): how many on each list got a reason, by supervisor, latest feedback */
 function renderWfb() {
   const L = $('list'), A = Object.values(AG).flat(), sv = dssSel(), ra = $('dso').value; $('note').hidden = true; $('route').hidden = true;
-  if (WFB_OLD) { L.innerHTML = '<div class="empty">Watch Feedback needs Code.gs 1.6. Paste the new Code.gs into Apps Script and deploy a new version.</div>'; SHARE_A = []; return; }
+  if (WFB_OLD) { L.innerHTML = '<div class="stale" style="font-size:14px">Watch Feedback needs the new Code.gs. Paste it in Apps Script → Deploy → Manage deployments → ✏️ → New version → Deploy, then refresh.</div>'; SHARE_A = []; return; }
   const inS = a => (!ra || a.ra === ra) && (!sv || a.dss === sv), SA = A.filter(inS);
   let h = '<div class="sm"><h2>Watch Feedback <small>data ' + fd(META.date) + ' · feedback / agents</small></h2><div class="wt">' + WL.map(x => { const R = wRows(SA, x.k), g = R.filter(a => fbToday(a.w, x.k)).length, p = R.length ? Math.round(g / R.length * 100) : 0;
     return '<button class="wtile ' + x.c + (WK === x.k ? ' on' : '') + '" data-wk="' + x.k + '"><span>' + x.t + '</span><strong>' + g + ' / ' + R.length + '</strong><em><b style="color:var(--bad)">' + (R.length - g) + ' missing</b></em><i class="wbar"><i style="width:' + p + '%"></i></i></button>'; }).join('') + '</div></div>';
@@ -882,38 +911,42 @@ function renderWfb() {
   const sups = (sv ? [sv] : supList()).map(s => { const r = R.filter(a => a.dss === s), g = r.filter(a => fbToday(a.w, WK)).length; return { s, n: r.length, g, r3: r.filter(a => wDays(a, WK) >= 3).length }; });
   h += '<h3 class="sec">' + esc(x.t) + '</h3><table class="skt"><tr><th>Supervisor</th><th>Agents</th><th>🔴 3+ days</th><th>Given</th><th>Missing</th></tr>' + sups.map(r => '<tr><td>' + esc(r.s) + '</td><td>' + r.n + '</td><td>' + r.r3 + '</td><td>' + r.g + '</td><td style="color:var(--bad);font-weight:700">' + (r.n - r.g) + '</td></tr>').join('') + '</table>';
   const from = WF.d ? dayBack(WF.d) : META.date, F = WFB.filter(f => f.list === WK && (f.date || '') >= from && (!sv || f.dss === sv) && (!ra || f.dso === dsoOf(ra))).sort((p, q) => p.at < q.at ? 1 : -1);
-  const rc = {}; F.forEach(f => rc[f.reason] = (rc[f.reason] || 0) + 1);
+  const rc = {}; F.forEach(f => { if (f.reason) rc[f.reason] = (rc[f.reason] || 0) + 1; });
   SHARE_A = F.map(f => Object.assign({ _fb: f }, A.find(a => a.w === f.wallet) || { w: f.wallet, s: f.shop, ra: '' }));
   h += '<h3 class="sec">Feedback</h3><div class="seg">' + [[0, 'Data day'], [7, '7 days'], [30, '30 days']].map(q => '<button data-wfd="' + q[0] + '" class="' + (WF.d === q[0] ? 'on' : '') + '">' + q[1] + '</button>').join('') + '</div>' +
     (Object.keys(rc).length ? '<p class="small" style="margin:4px 0">Top reasons: ' + Object.keys(rc).sort((p, q) => rc[q] - rc[p]).map(k => esc(k) + ' ' + rc[k]).join(' · ') + '</p>' : '') +
     (F.length ? '<div class="shr"><button class="btn wa" data-share="png">🖼 Send as picture</button><button class="btn" data-share="xlsx">📊 Excel</button></div>' : '') +
-    (F.length ? F.map(f => '<div class="ag" style="grid-template-columns:minmax(0,1fr)"><button class="open" data-open="' + esc(f.wallet) + '"><b>' + esc(f.shop || f.wallet) + ' ' + wTag(f.days) + '</b><small>' + fd(f.date) + ' · ' + esc(f.by) + ' · DSO ' + esc(f.dso) + '</small><small><b style="display:inline;font-size:12px">' + esc(f.reason) + '</b>' + (f.text ? ' · “' + esc(f.text) + '”' : '') + '</small></button></div>').join('') : '<div class="empty">No feedback for this list in this period.</div>');
+    (F.length ? F.map(f => '<div class="ag" style="grid-template-columns:minmax(0,1fr)"><button class="open" data-open="' + esc(f.wallet) + '"><b>' + esc(f.shop || f.wallet) + ' ' + wTag(f.days) + '</b><small>' + fd(f.date) + ' · ' + esc(f.by) + ' · DSO ' + esc(f.dso) + '</small><small style="color:var(--ink)">' + fbTxt(f) + '</small></button></div>').join('') : '<div class="empty">No feedback for this list in this period.</div>');
   L.innerHTML = h;
 }
 /* picture + Excel columns for the new lists */
-const wName = () => mode === 'need' ? needTitle() : mode === 'watch' ? 'Daily Watch · ' + wlOf(WK).sh : 'Watch Feedback · ' + wlOf(WK).sh;
+const wName = () => mode === 'mv' ? 'Band movement · ' + BN[MVS.f] + ' to ' + BN[MVS.t] : mode === 'need' ? needTitle() : mode === 'watch' ? 'Daily Watch · ' + wlOf(WK).sh : 'Watch Feedback · ' + wlOf(WK).sh;
 const SNAPX = {
+  mv: { C: [['SL', 50, 'r'], ['DSO', 215, 'l'], ['Supervisor', 200, 'l'], ['Agent Wallet', 150, 'l'], ['Agent Name', 250, 'l'], ['Yesterday %', 130, 'r'], ['Today %', 110, 'r'], ['MTD Trx', 130, 'r']],
+    v: (a, sl) => [sl, dsoOf(a.ra), a.dss || '', a.w, a.s, pct(a.y), pct(a.p), bdt(a.m)], foot: () => 'Were ' + BN[MVS.f] + ' yesterday, ' + BN[MVS.t] + ' today' },
   need: { C: [['SL', 50, 'r'], ['DSO', 215, 'l'], ['Agent Wallet', 150, 'l'], ['Agent Name', 250, 'l'], ['MTD %', 95, 'r'], ['MTD Trx', 120, 'r'], ['To reach 100%', 150, 'r'], ['Needed today', 150, 'r'], ['Suggested', 150, 'l']],
     v: (a, sl) => [sl, dsoOf(a.ra), a.w, a.s, pct(a.p), bdt(a.m), bdt(a._gap), bdt(a.n100), a._sug ? '✔ Yes' : ''], foot: () => 'To reach 100% = MTD target till today − MTD · Today = needed today to be at 100% tonight' },
   watch: { C: [['SL', 50, 'r'], ['DSO', 215, 'l'], ['Agent Wallet', 150, 'l'], ['Agent Name', 250, 'l'], ['Days in a row', 140, 'r'], ['Last-day Trx', 135, 'r'], ['Last-day B2B', 135, 'r'], ['MTD Trx', 120, 'r'], ['Balance', 120, 'r'], ['Feedback', 260, 'l']],
-    v: (a, sl) => { const f = fbFor(a.w, WK); return [sl, dsoOf(a.ra), a.w, a.s, wDays(a, WK), bdt((a.ci || 0) + (a.co || 0)), a.bd ? bdt((a.bd[0] || 0) + (a.bd[1] || 0)) : '0', bdt(a.m), bdt(a.bal), f ? f.reason : '']; }, foot: () => wlOf(WK).t + ' · days in a row on this list' },
-  wfb: { C: [['Date', 100, 'l'], ['Supervisor', 200, 'l'], ['DSO', 200, 'l'], ['Agent Wallet', 150, 'l'], ['Agent Name', 230, 'l'], ['Days', 70, 'r'], ['Reason', 250, 'l'], ['Details', 330, 'l']],
-    v: a => { const f = a._fb; return [fd(f.date), f.by, f.dso, f.wallet, f.shop, f.days, f.reason, f.text]; }, foot: () => wlOf(WK).t + ' · supervisor feedback' } };
+    v: (a, sl) => { const f = fbFor(a.w, WK); return [sl, dsoOf(a.ra), a.w, a.s, wDays(a, WK), bdt((a.ci || 0) + (a.co || 0)), a.bd ? bdt((a.bd[0] || 0) + (a.bd[1] || 0)) : '0', bdt(a.m), bdt(a.bal), f ? fbPlain(f) : '']; }, foot: () => wlOf(WK).t + ' · days in a row on this list' },
+  wfb: { C: [['Date', 100, 'l'], ['Supervisor', 200, 'l'], ['DSO', 200, 'l'], ['Agent Wallet', 150, 'l'], ['Agent Name', 230, 'l'], ['Days', 70, 'r'], ['Feedback', 580, 'l']],
+    v: a => { const f = a._fb; return [fd(f.date), f.by, f.dso, f.wallet, f.shop, f.days, fbPlain(f)]; }, foot: () => wlOf(WK).t + ' · supervisor feedback' } };
 function shareExcelX() {
   const A = SHARE_A, xl = (H, rows) => shareFiles([new File([xlsxBlob(H.map(h => h[0]), rows, H.map(h => h[1]), H.map(h => h[2]))], fileName('xlsx'), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })], shTitle());
   const dn = a => (META.dsos.find(x => x.ra === a.ra) || {});
+  if (mode === 'mv') return xl([['SL', 6, ''], ['RA Wallet', 14, ''], ['DSO Name', 22, ''], ['Supervisor Name', 22, ''], ['Agent Wallet', 14, ''], ['Shop Name', 28, ''], ['Shop Address', 36, ''], ['Yesterday MTD %', 11, '%'], ['Today MTD %', 11, '%'], ['MTD Achievement', 14, 'n'], ['MTD Target (till today)', 14, 'n']],
+    A.map((a, i) => [i + 1, a.ra, dn(a).dso || '', a.dss || dn(a).dss || '', a.w, a.s, a.ad, a.y, a.p, a.m, a.mt]));
   if (mode === 'need') return xl([['SL', 6, ''], ['RA Wallet', 14, ''], ['DSO Name', 22, ''], ['Supervisor Name', 22, ''], ['Agent Wallet', 14, ''], ['Shop Name', 28, ''], ['Shop Address', 36, ''], ['MTD %', 9, '%'], ['MTD Achievement', 14, 'n'], ['MTD Target (till today)', 14, 'n'], ['To reach 100%', 14, 'n'], ['Needed today for 100%', 14, 'n'], ['Suggested', 10, '']],
     A.map((a, i) => [i + 1, a.ra, dn(a).dso || '', a.dss || dn(a).dss || '', a.w, a.s, a.ad, a.p, a.m, a.mt, a._gap, a.n100, a._sug ? 'Yes' : '']));
-  if (mode === 'watch') return xl([['SL', 6, ''], ['RA Wallet', 14, ''], ['DSO Name', 22, ''], ['Supervisor Name', 22, ''], ['Agent Wallet', 14, ''], ['Shop Name', 28, ''], ['Shop Address', 36, ''], ['List', 34, ''], ['Days in a row', 10, 'n'], ['Last-day Trx', 13, 'n'], ['Last-day B2B Receive', 14, 'n'], ['Last-day B2B Send', 14, 'n'], ['MTD Trx', 14, 'n'], ['LMTD Trx', 14, 'n'], ['MTD B2B Receive', 14, 'n'], ['MTD B2B Send', 14, 'n'], ['Wallet Balance', 13, 'n'], ['Latest feedback date', 12, ''], ['Reason', 26, ''], ['Details', 40, '']],
-    A.map((a, i) => { const f = fbFor(a.w, WK); return [i + 1, a.ra, dn(a).dso || '', a.dss || dn(a).dss || '', a.w, a.s, a.ad, wlOf(WK).t, wDays(a, WK), (a.ci || 0) + (a.co || 0), a.bd ? a.bd[1] : 0, a.bd ? a.bd[0] : 0, a.m, a.l, a.br, a.bs, a.bal, f ? f.date : '', f ? f.reason : '', f ? f.text : '']; }));
-  return xl([['Data date', 11, ''], ['Submitted at', 18, ''], ['Supervisor', 22, ''], ['DSO Name', 22, ''], ['Agent Wallet', 14, ''], ['Shop Name', 28, ''], ['List', 34, ''], ['Days in a row', 10, 'n'], ['Reason', 26, ''], ['Details', 44, '']],
-    A.map(a => { const f = a._fb; return [f.date, f.at ? new Date(f.at).toLocaleString('en-GB') : '', f.by, f.dso, f.wallet, f.shop, wlOf(f.list).t, f.days, f.reason, f.text]; }));
+  if (mode === 'watch') return xl([['SL', 6, ''], ['RA Wallet', 14, ''], ['DSO Name', 22, ''], ['Supervisor Name', 22, ''], ['Agent Wallet', 14, ''], ['Shop Name', 28, ''], ['Shop Address', 36, ''], ['List', 34, ''], ['Days in a row', 10, 'n'], ['Last-day Trx', 13, 'n'], ['Last-day B2B Receive', 14, 'n'], ['Last-day B2B Send', 14, 'n'], ['MTD Trx', 14, 'n'], ['LMTD Trx', 14, 'n'], ['MTD B2B Receive', 14, 'n'], ['MTD B2B Send', 14, 'n'], ['Wallet Balance', 13, 'n'], ['Latest feedback date', 12, ''], ['Feedback', 50, '']],
+    A.map((a, i) => { const f = fbFor(a.w, WK); return [i + 1, a.ra, dn(a).dso || '', a.dss || dn(a).dss || '', a.w, a.s, a.ad, wlOf(WK).t, wDays(a, WK), (a.ci || 0) + (a.co || 0), a.bd ? a.bd[1] : 0, a.bd ? a.bd[0] : 0, a.m, a.l, a.br, a.bs, a.bal, f ? f.date : '', f ? fbPlain(f) : '']; }));
+  return xl([['Data date', 11, ''], ['Submitted at', 18, ''], ['Supervisor', 22, ''], ['DSO Name', 22, ''], ['Agent Wallet', 14, ''], ['Shop Name', 28, ''], ['List', 34, ''], ['Days in a row', 10, 'n'], ['Feedback', 60, '']],
+    A.map(a => { const f = a._fb; return [f.date, f.at ? new Date(f.at).toLocaleString('en-GB') : '', f.by, f.dso, f.wallet, f.shop, wlOf(f.list).t, f.days, fbPlain(f)]; }));
 }
 
 /* ---------- pages: tapping a number opens its own page; ← Back (or the phone's back) returns to the same spot ---------- */
-const DRILL = new Set(['gr', 'need', 'b100', 'b90', 'b80', 'drop', 'vis']);
+const DRILL = new Set(['gr', 'need', 'b100', 'b90', 'b80', 'drop', 'vis', 'mv']);
 let NAV = [];
-function drillTitle() { return mode === 'gr' ? grTitle() : mode === 'need' ? needTitle() : mode === 'vis' ? vsTitle() : BL[mode] ? BL[mode][0] + (($('dso').value) ? ' · ' + dsoOf($('dso').value) : dssSel() ? ' · ' + dssSel() : '') : ''; }
+function drillTitle() { return mode === 'mv' ? mvTitle() : mode === 'gr' ? grTitle() : mode === 'need' ? needTitle() : mode === 'vis' ? vsTitle() : BL[mode] ? BL[mode][0] + (($('dso').value) ? ' · ' + dsoOf($('dso').value) : dssSel() ? ' · ' + dssSel() : '') : ''; }
 function navPush(t) { NAV.push({ t, mode, y: window.scrollY }); try { history.pushState({ nav: NAV.length }, ''); } catch (e) {} }
 function drill(m) { navPush('page'); mode = m; render(); window.scrollTo(0, 0); }
 function navBack() {
@@ -941,8 +974,10 @@ document.addEventListener('click', e => {
   const cp = e.target.closest('[data-ccp]'); if (cp) { const v = cp.dataset.ccp; if (v.indexOf('dss:') === 0) { $('dss').value = v.slice(4); LS.set('dss', v.slice(4)); $('dso').value = ''; fillDso(); } else { $('dso').value = v.slice(4); LS.set('dso', v.slice(4)); } render(); return; }
   const shb = e.target.closest('[data-share]'); if (shb) { if (shb.dataset.share === 'png') sharePictures(); else if (SNAPX[mode]) shareExcelX(); else shareExcel(); return; }
   const nb = e.target.closest('[data-need]'); if (nb) { NEED = { scope: nb.dataset.need }; drill('need'); return; }
+  const mvb = e.target.closest('[data-mv]'); if (mvb) { const v = mvb.dataset.mv.split('|'); MVS = { f: +v[0], t: +v[1] }; drill('mv'); return; }
   const wk = e.target.closest('[data-wk]'); if (wk) { WK = wk.dataset.wk; render(); return; }
   const wf = e.target.closest('[data-wfb]'); if (wf) { openWform(wf.dataset.wfb); return; }
+  const wst = e.target.closest('[data-wst]'); if (wst) { WST = wst.dataset.wst; render(); return; }
   const wfd = e.target.closest('[data-wfd]'); if (wfd) { WF.d = +wfd.dataset.wfd; render(); return; }
   const ts = e.target.closest('[data-tsort]'); if (ts) { LS.set('tsort', ts.dataset.tsort); render(); return; }
   const bb = e.target.closest('[data-band]'); if (bb) { const k = bb.dataset.band; if (k === 'close') history.back(); else drill(k); return; }
