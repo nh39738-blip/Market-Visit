@@ -38,7 +38,7 @@ select,input[type=search],input[type=number],textarea{width:100%;min-height:46px
   <div class="ctl">
     <select id="dss" aria-label="Supervisor" hidden></select>
     <select id="dso" aria-label="DSO"></select>
-    <div class="seg" id="mode"><button data-m="top" class="on">Top 50</button><button data-m="bottom">Bottom 10</button><button data-m="all">All</button><button data-m="notes">My Report</button><button data-m="watch">Daily Watch</button><button data-m="wfb" hidden>Watch Feedback</button><button data-m="cico" hidden>CI / CO</button></div>
+    <div class="seg" id="mode"><button data-m="home" class="on">Home</button><button data-m="top">Top 50</button><button data-m="bottom">Bottom 10</button><button data-m="all">All</button><button data-m="notes">My Report</button><button data-m="watch">Daily Watch</button><button data-m="wfb" hidden>Watch Feedback</button><button data-m="cico" hidden>CI / CO</button></div>
     <input type="search" id="q" placeholder="Wallet, shop or market name">
   </div>
 </div></header>
@@ -139,8 +139,11 @@ select,input[type=search],input[type=number],textarea{width:100%;min-height:46px
 .fall{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:8px;border:1px solid transparent;border-radius:12px;padding:10px 12px;background:color-mix(in srgb,var(--bad) 13%,transparent);color:var(--bad);font-weight:700;cursor:pointer}
 .fall.on{border-color:var(--ink)}
 .lh{margin-bottom:2px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700}
+.pbar{position:sticky;top:0;z-index:5;background:var(--sea);padding:12px 14px;display:flex;gap:10px;align-items:center}.pbar h2{font-size:17px;flex:1;margin:0;line-height:1.25}
+.drill .lh button[data-band="close"],.drill [data-vsclose]{display:none}
 .lh button{white-space:nowrap;flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 12px;font-weight:600;cursor:pointer}
 </style>
+<div class="pbar" id="pbar" hidden><button class="btn" id="pBack">← Back</button><h2 id="pName"></h2></div>
 <main class="wrap">
   <div id="sum"></div>
   <div id="note" class="empty" hidden></div>
@@ -250,7 +253,7 @@ const dirUrl = l => 'https://www.google.com/maps/dir/?api=1&destination=' + l.la
 const toast = (m, ms) => { const t = $('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(() => t.style.display = 'none', ms || 3500); };
 const band = p => p >= 1 ? '100%+' : p >= .9 ? '90–99%' : p >= .8 ? '80–89%' : p >= .7 ? '70–79%' : '<70%';
 
-let META = null, AG = {}, NOTES = {}, mode = 'top', sel = {}, cur = null, form = {}, ME = null, GPS = null, gpsWatch = null;
+let META = null, AG = {}, NOTES = {}, mode = 'home', sel = {}, cur = null, form = {}, ME = null, GPS = null, gpsWatch = null;
 const ALLV = () => ME && (ME.role === 'admin' || ME.role === 'manager'), VIEWONLY = () => ME && ME.role === 'manager';
 // New features: 'admin' = only the admin login sees it; change to 'all' to show it to supervisors too.
 const FEAT = { stale: 'admin', lastVisit: 'admin', coverage: 'admin', done: 'admin', suspicious: 'admin', };
@@ -294,7 +297,7 @@ $('loginBtn').onclick = async () => {
   if (!API()) { $('loginMsg').textContent = 'Connection missing — open the shared link'; return; }
   if (!$('uSel').value.trim() || !$('pwIn').value) { $('loginMsg').textContent = 'Type your login name and password'; return; }
   $('loginBtn').disabled = true; $('loginMsg').textContent = 'Checking…';
-  try { const r = await api({ action: 'login', user: $('uSel').value.trim(), password: $('pwIn').value }); ME = { token: r.token, user: r.user, role: r.role, dss: r.dss, exp: r.exp }; $('dso').innerHTML = ''; $('dss').innerHTML = ''; mode = 'top'; document.querySelectorAll('#mode button').forEach(b => b.classList.toggle('on', b.dataset.m === 'top')); LS.set('me', ME); LS.set('lastUser', r.user); $('pwIn').value = ''; $('login').hidden = true; await loadData(); }
+  try { const r = await api({ action: 'login', user: $('uSel').value.trim(), password: $('pwIn').value }); ME = { token: r.token, user: r.user, role: r.role, dss: r.dss, exp: r.exp }; $('dso').innerHTML = ''; $('dss').innerHTML = ''; mode = 'home'; NAV = []; document.querySelectorAll('#mode button').forEach(b => b.classList.toggle('on', b.dataset.m === 'home')); LS.set('me', ME); LS.set('lastUser', r.user); $('pwIn').value = ''; $('login').hidden = true; await loadData(); }
   catch (e) { $('loginMsg').textContent = '✖ ' + e.message; }
   $('loginBtn').disabled = false;
 };
@@ -555,19 +558,21 @@ async function render() {
   const ra = $('dso').value, q = $('q').value.trim().toLowerCase(), L = $('list'), N = $('note');
   $('route').hidden = true;
   LVM = on('lastVisit') ? lastVisitMap() : {};
+  const dr = DRILL.has(mode); document.body.classList.toggle('drill', dr); document.querySelector('header').hidden = dr; $('pbar').hidden = !dr;
+  if (dr) $('pName').textContent = drillTitle();
   renderSum();
-  $('sum').hidden = mode === 'notes' || mode === 'cico' || mode === 'watch' || mode === 'wfb' || (mode === 'vis' && !!VS.sup);
+  $('sum').hidden = mode !== 'home';
+  if (mode === 'home') { L.innerHTML = ''; N.hidden = true; return; }
   const tb = document.querySelector('#mode [data-m="top"]'); if (tb) tb.textContent = ra ? 'Top 10' : 'Top 50';
-  if (mode === 'cico') return ALLV() ? renderCicoP() : (mode = 'top', render());
+  if (mode === 'cico') return ALLV() ? renderCicoP() : (mode = 'home', render());
   if (mode === 'vis') return renderVis();
   if (mode === 'need') return renderNeed();
   if (mode === 'watch') return META ? renderWatch() : (L.innerHTML = '');
-  if (mode === 'wfb') return ALLV() && META ? renderWfb() : (mode = 'top', render());
+  if (mode === 'wfb') return ALLV() && META ? renderWfb() : (mode = 'home', render());
   if (mode === 'gr') return renderGr();
   if (BL[mode]) return renderBand();
   if (mode === 'notes') return renderNotes();
   if (!META) { L.innerHTML = ''; N.hidden = false; N.textContent = ME ? 'No data yet.' : ''; return; }
-  if (!ra && mode !== 'top') { L.innerHTML = ''; N.hidden = false; N.textContent = 'Select the DSO whose route you are visiting.'; return; }
   N.hidden = true;
   let A = baseAg().filter(a => !q || (a.w + ' ' + a.s + ' ' + a.ad).toLowerCase().includes(q));
   const home = !ra && mode === 'top', tsort = LS.get('tsort') || 'm';
@@ -576,7 +581,8 @@ async function render() {
   else if (mode === 'noloc') A = A.filter(a => !a.loc);
   else A = A.slice().sort((a, b) => b.p - a.p);
   const dn = r => { const x = META.dsos.find(d => d.ra === r); return x ? x.dso : ''; };
-  const hd = home ? '<div class="lh"><span>Top 50 · ' + (dssSel() ? esc(dssSel()) : ALLV() ? 'whole distribution' : 'all my DSOs') + '</span></div><div class="seg" style="margin:6px 0 2px"><span class="small" style="align-self:center">Sort by</span><button data-tsort="m" class="' + (tsort === 'm' ? 'on' : '') + '">MTD transaction</button><button data-tsort="p" class="' + (tsort === 'p' ? 'on' : '') + '">MTD %</button></div>' : '';
+  const scN = ra ? 'DSO ' + esc(dsoOf(ra)) : dssSel() ? esc(dssSel()) : ALLV() ? 'whole distribution' : 'all my DSOs';
+  const hd = mode === 'all' || mode === 'bottom' ? '<div class="lh"><span>' + (mode === 'all' ? 'All agents' : 'Bottom 10') + ' · ' + scN + ' · ' + A.length + '</span></div>' : home ? '<div class="lh"><span>Top 50 · ' + (dssSel() ? esc(dssSel()) : ALLV() ? 'whole distribution' : 'all my DSOs') + '</span></div><div class="seg" style="margin:6px 0 2px"><span class="small" style="align-self:center">Sort by</span><button data-tsort="m" class="' + (tsort === 'm' ? 'on' : '') + '">MTD transaction</button><button data-tsort="p" class="' + (tsort === 'p' ? 'on' : '') + '">MTD %</button></div>' : '';
   L.innerHTML = hd + (A.length ? A.map((a, i) => '<div class="ag">' + (a.loc ? '<input type="checkbox" aria-label="Add to route" data-sel="' + esc(a.w) + '"' + (sel[a.w] ? ' checked' : '') + '>' : '<span class="small">–</span>') +
     '<button class="open" data-open="' + esc(a.w) + '"><b>' + (home ? '#' + (i + 1) + ' ' : '') + esc(a.s) + '</b><small>' + esc(a.w) + (ra ? '' : ' · DSO ' + esc(dn(a.ra))) + ' · ' + esc(a.ad) + '</small><small>MTD ৳ ' + bdt(a.m) + ' · LMTD ' + (a.l == null ? '–' : '৳ ' + bdt(a.l)) + ' ' + gTxt(a.g) + '</small><small>Needed today for 100% ৳ ' + n0(a.n100) + (a.st ? ' · 🔥 ' + a.st + ' days 100%+' : '') + '</small>' + lvLine(a) + '</button>' + pill(a.p) + '</div>').join('') : '<div class="empty">None</div>');
   updRoute();
@@ -612,7 +618,7 @@ function profile(w) {
     '<h3 class="sec">B2B · Wallet</h3><div class="grid">' + K('MTD B2B Send', '৳ ' + bdt(a.bs), '') + K('MTD B2B Receive', '৳ ' + bdt(a.br), '') + K('Wallet balance', '৳ ' + bdt(a.bal), '') + K('Active days', n0(a.ad2) + ' / ' + META.passed, '') + '</div>' +
     '<h3 class="sec">Shop</h3><p class="small">' + (a.loc ? 'Location ' + a.loc.acc + ' m accuracy · last Merchandiser visit ' + fd(a.loc.ld) + ' — ' + esc(a.loc.ls || '') : 'No shop location in the Merchandiser report') + '</p>' +
     ((VIEWONLY() && !TEAM) ? '' : '<h3 class="sec">' + (TEAM ? 'Visit notes, last 30 days' : 'My visit notes, last 30 days') + ' (' + notes.length + ')</h3>' + (notes.length ? notes.map(n => '<div class="k"><span>' + esc(fd(n.date)) + ' ' + esc(n.time) + (TEAM && n.by ? ' · ' + esc(n.by) : '') + ' · ' + esc(n.verdict || '') + (n.dist != null ? ' (' + n.dist + ' m)' : '') + '</span><em>' + NOTE_Q.filter(q => n[q.k] != null && n[q.k] !== '' && !(Array.isArray(n[q.k]) && !n[q.k].length)).map(q => esc(q.h) + ' <b>' + esc(Array.isArray(n[q.k]) ? n[q.k].join(', ') : n[q.k]) + '</b>').join(' · ') + '</em></div>').join('') : '<p class="small">None yet</p>'));
-  $('prof').hidden = false; window.scrollTo(0, 0);
+  if ($('prof').hidden) navPush('prof'); $('prof').hidden = false; $('prof').scrollTop = 0;
   if ($('newNote')) $('newNote').onclick = () => openForm(a);
 }
 
@@ -650,7 +656,7 @@ function openForm(a) {
   };
   draw(); form._draw = draw; form._shown = shown;
   $('gpsTxt').textContent = 'Getting location…'; $('gpsSub').textContent = 'Location is saved with the note and checked against the shop.';
-  $('form').hidden = false; window.scrollTo(0, 0); startGps(); gpsLine();
+  $('form').hidden = false; $('form').scrollTop = 0; startGps(); gpsLine();
 }
 $('fBody').addEventListener('click', e => {
   const b = e.target.closest('[data-q]'); if (!b) return; const q = NOTE_Q.find(x => x.k === b.dataset.q), o = b.dataset.o;
@@ -854,7 +860,7 @@ function openWform(w) {
   const draw = () => { $('wBody').innerHTML = '<p class="small">' + esc(a.s) + ' · ' + esc(a.w) + ' · DSO ' + esc(dsoOf(a.ra)) + '</p><div class="iss ' + x.c + '">' + esc(x.t) + (wform.days >= 2 ? ' · ' + wform.days + ' days in a row' : '') + '<br><small>' + wDetail(a, WK) + '</small></div>' +
     '<div class="q"><label>Reason</label><div class="chips">' + x.r.map(o => '<button type="button" data-wr="' + esc(o) + '" class="' + (wform.reason === o ? 'on' : '') + '">' + esc(o) + '</button>').join('') + '</div></div>' +
     '<div class="q"><label>Details</label><textarea rows="3" id="wText" placeholder="e.g. Owner at a wedding, shop opens again Thursday">' + esc(wform.text) + '</textarea></div>'; };
-  wform.draw = draw; draw(); $('wform').hidden = false; window.scrollTo(0, 0);
+  wform.draw = draw; draw(); $('wform').hidden = false; $('wform').scrollTop = 0;
 }
 $('wBody').addEventListener('click', e => { const b = e.target.closest('[data-wr]'); if (!b) return; wform.text = ($('wText') || {}).value || ''; wform.reason = wform.reason === b.dataset.wr ? '' : b.dataset.wr; wform.draw(); });
 $('wSave').onclick = async () => {
@@ -903,9 +909,22 @@ function shareExcelX() {
   return xl([['Data date', 11, ''], ['Submitted at', 18, ''], ['Supervisor', 22, ''], ['DSO Name', 22, ''], ['Agent Wallet', 14, ''], ['Shop Name', 28, ''], ['List', 34, ''], ['Days in a row', 10, 'n'], ['Reason', 26, ''], ['Details', 44, '']],
     A.map(a => { const f = a._fb; return [f.date, f.at ? new Date(f.at).toLocaleString('en-GB') : '', f.by, f.dso, f.wallet, f.shop, wlOf(f.list).t, f.days, f.reason, f.text]; }));
 }
+
+/* ---------- pages: tapping a number opens its own page; ← Back (or the phone's back) returns to the same spot ---------- */
+const DRILL = new Set(['gr', 'need', 'b100', 'b90', 'b80', 'drop', 'vis']);
+let NAV = [];
+function drillTitle() { return mode === 'gr' ? grTitle() : mode === 'need' ? needTitle() : mode === 'vis' ? vsTitle() : BL[mode] ? BL[mode][0] + (($('dso').value) ? ' · ' + dsoOf($('dso').value) : dssSel() ? ' · ' + dssSel() : '') : ''; }
+function navPush(t) { NAV.push({ t, mode, y: window.scrollY }); try { history.pushState({ nav: NAV.length }, ''); } catch (e) {} }
+function drill(m) { navPush('page'); mode = m; render(); window.scrollTo(0, 0); }
+function navBack() {
+  const top = NAV.pop(); if (!top) return;
+  if (top.t === 'prof') { $('prof').hidden = true; return; }
+  mode = top.mode; render(); requestAnimationFrame(() => window.scrollTo(0, top.y));
+}
+window.addEventListener('popstate', () => { if (!$('wform').hidden) { $('wform').hidden = true; history.pushState({ nav: NAV.length }, ''); return; } if (!$('form').hidden) { $('form').hidden = true; if (gpsWatch != null) { navigator.geolocation.clearWatch(gpsWatch); gpsWatch = null; } history.pushState({ nav: NAV.length }, ''); return; } navBack(); });
 document.addEventListener('click', e => {
   const o = e.target.closest('[data-open]'); if (o) { profile(o.dataset.open); return; }
-  const c = e.target.closest('[data-close]'); if (c) { $(c.dataset.close).hidden = true; if (c.dataset.close === 'form' && gpsWatch != null) { navigator.geolocation.clearWatch(gpsWatch); gpsWatch = null; } return; }
+  const c = e.target.closest('[data-close]'); if (c) { if (c.dataset.close === 'prof' && !$('prof').hidden && NAV.length && NAV[NAV.length - 1].t === 'prof') { history.back(); return; } $(c.dataset.close).hidden = true; if (c.dataset.close === 'form' && gpsWatch != null) { navigator.geolocation.clearWatch(gpsWatch); gpsWatch = null; } return; }
   const nd = e.target.closest('[data-nd]'); if (nd) { nDays = +nd.dataset.nd; nFind = -1; renderNotes(); return; }
   const nw = e.target.closest('[data-nw]'); if (nw) { nWho = nw.dataset.nw; nFind = -1; renderNotes(); return; }
   const sb = e.target.closest('[data-sus]'); if (sb) { nSus = nSus === sb.dataset.sus ? '' : sb.dataset.sus; renderNotes(); return; }
@@ -915,19 +934,19 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-ncl]')) { nCl = !nCl; renderNotes(); return; }
   const nf = e.target.closest('[data-nf]'); if (nf) { nFind = nFind === +nf.dataset.nf ? -1 : +nf.dataset.nf; renderNotes(); return; }
   const gp = e.target.closest('[data-grp]'); if (gp) { GRP = gp.dataset.grp; LS.set('grp', GRP); render(); return; }
-  const gb = e.target.closest('[data-gr]'); if (gb) { GR = { d: gb.dataset.gr }; mode = 'gr'; document.querySelectorAll('#mode button').forEach(b => b.classList.remove('on')); render(); $('list').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-  const vsb = e.target.closest('[data-vs]'); if (vsb) { const v = vsb.dataset.vs.split('|'); VS = { k: v[0], sup: v[1] || '' }; mode = 'vis'; document.querySelectorAll('#mode button').forEach(b => b.classList.remove('on')); render(); $('list').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-  if (e.target.closest('[data-vsclose]')) { mode = VS.sup ? 'notes' : 'top'; document.querySelectorAll('#mode button').forEach(b => b.classList.toggle('on', b.dataset.m === mode)); render(); return; }
+  const gb = e.target.closest('[data-gr]'); if (gb) { GR = { d: gb.dataset.gr }; drill('gr'); return; }
+  const vsb = e.target.closest('[data-vs]'); if (vsb) { const v = vsb.dataset.vs.split('|'); VS = { k: v[0], sup: v[1] || '' }; drill('vis'); return; }
+  if (e.target.closest('[data-vsclose]') || e.target.closest('#pBack')) { history.back(); return; }
   const cl = e.target.closest('[data-ccl]'); if (cl) { CCP.list = cl.dataset.ccl; renderCicoP(); return; }
   const cp = e.target.closest('[data-ccp]'); if (cp) { const v = cp.dataset.ccp; if (v.indexOf('dss:') === 0) { $('dss').value = v.slice(4); LS.set('dss', v.slice(4)); $('dso').value = ''; fillDso(); } else { $('dso').value = v.slice(4); LS.set('dso', v.slice(4)); } render(); return; }
   const shb = e.target.closest('[data-share]'); if (shb) { if (shb.dataset.share === 'png') sharePictures(); else if (SNAPX[mode]) shareExcelX(); else shareExcel(); return; }
-  const nb = e.target.closest('[data-need]'); if (nb) { NEED = { scope: nb.dataset.need }; mode = 'need'; document.querySelectorAll('#mode button').forEach(b => b.classList.remove('on')); render(); $('list').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  const nb = e.target.closest('[data-need]'); if (nb) { NEED = { scope: nb.dataset.need }; drill('need'); return; }
   const wk = e.target.closest('[data-wk]'); if (wk) { WK = wk.dataset.wk; render(); return; }
   const wf = e.target.closest('[data-wfb]'); if (wf) { openWform(wf.dataset.wfb); return; }
   const wfd = e.target.closest('[data-wfd]'); if (wfd) { WF.d = +wfd.dataset.wfd; render(); return; }
   const ts = e.target.closest('[data-tsort]'); if (ts) { LS.set('tsort', ts.dataset.tsort); render(); return; }
-  const bb = e.target.closest('[data-band]'); if (bb) { const k = bb.dataset.band; mode = k === 'close' || mode === k ? 'top' : k; document.querySelectorAll('#mode button').forEach(b => b.classList.toggle('on', b.dataset.m === mode)); render(); if (BL[mode]) $('list').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-  const m = e.target.closest('#mode button'); if (m) { mode = m.dataset.m; document.querySelectorAll('#mode button').forEach(b => b.classList.toggle('on', b === m)); render(); if (mode === 'notes' && TEAM) loadMyNotes().then(() => { if (mode === 'notes') renderNotes(); }); }
+  const bb = e.target.closest('[data-band]'); if (bb) { const k = bb.dataset.band; if (k === 'close') history.back(); else drill(k); return; }
+  const m = e.target.closest('#mode button'); if (m) { mode = m.dataset.m; NAV = []; window.scrollTo(0, 0); document.querySelectorAll('#mode button').forEach(b => b.classList.toggle('on', b === m)); render(); if (mode === 'notes' && TEAM) loadMyNotes().then(() => { if (mode === 'notes') renderNotes(); }); }
 });
 document.addEventListener('change', e => { const s = e.target.closest('[data-sel]'); if (!s) return; const a = Object.values(AG).flat().find(x => x.w === s.dataset.sel); if (s.checked) { if (Object.keys(sel).length >= 10) { s.checked = false; toast('Max 10 shops per route'); return; } sel[a.w] = a.loc; } else delete sel[a.w]; updRoute(); });
 $('dso').onchange = () => { LS.set('dso', $('dso').value); sel = {}; render(); };
