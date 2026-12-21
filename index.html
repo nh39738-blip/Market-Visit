@@ -62,6 +62,16 @@ select,input[type=search],input[type=number],textarea{width:100%;min-height:46px
 </style>
 <style>
 #sum{margin-top:14px}
+.kpi{margin-bottom:10px}
+.kt{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+.kt th{font-size:11px;color:var(--mut);font-weight:600;text-align:right;padding:4px 3px}
+.kt td{padding:7px 3px;border-top:1px solid var(--line);text-align:right;vertical-align:top}
+.kt th:first-child,.kt td:first-child{text-align:left}
+.kt small{display:block;font-size:11px;color:var(--mut);font-weight:400}
+.grw{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:12px 0 2px;font-size:13px;color:var(--mut);flex-wrap:wrap}
+.seg2{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.seg2 button{border:0;background:var(--card);padding:5px 12px;font:inherit;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer}
+.seg2 button.on{background:var(--ink);color:var(--bg)}
 #dss{margin-bottom:8px}
 .cct{width:100%;border-collapse:collapse;font-size:13px}
 .cct th,.cct td{padding:7px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
@@ -310,6 +320,35 @@ const BL = { b100: ['100%+', a => a.p >= 1], b90: ['90–99%', a => a.p >= .9 &&
 const yB = (a, lo, hi) => a.y != null && a.y >= lo && a.y < hi;
 function baseAg() { const ra = $('dso').value, sv = dssSel(); return ra ? (AG[ra] || []) : Object.values(AG).flat().filter(a => !sv || a.dss === sv); }
 function scopeAg() { return baseAg().filter(a => a.t > 0 && a.p != null); }
+/* ---------- KPI card on the home page (house for admin/manager, own DSOs for a supervisor) ---------- */
+let GRP = LS.get('grp') === 'pb' ? 'pb' : 'trx', GR = { d: 'down' };
+const GRL = { trx: ['Transaction', a => a.m, a => a.l], pb: ['PayBill', a => a.pb || 0, a => a.pbL] };
+function grRows(A, p, d) { const g = GRL[p], m = g[1], l = g[2]; return A.filter(a => { const L = l(a), M = m(a); if (L == null || (!L && !M)) return false; return d === 'up' ? M > L : M < L; }).sort((x, y) => d === 'up' ? (m(y) - l(y)) - (m(x) - l(x)) : (m(x) - l(x)) - (m(y) - l(y))); }
+function kpiCard() {
+  if (!META) return '';
+  const ra = $('dso').value, sv = dssSel(), house = ALLV() && !ra && !sv, ds = META.dsos.filter(d => ra ? d.ra === ra : sv ? d.dss === sv : true), sm = k => ds.reduce((s, d) => s + ((d.k || {})[k] || 0), 0);
+  if (!house && !ds.some(d => d.k)) return '';
+  const K = n => (META.kpis || []).find(k => k.n === n) || {}, hl = META.hl || {};
+  const R = house ? [['Transaction', K('Transaction').t, K('Transaction').mt, K('Transaction').a, hl.tOk ? hl.t : null, 1], ['PayBill', K('PayBill').t, K('PayBill').mt, K('PayBill').a, hl.p, 0], ['Registration', K('Registration').t, K('Registration').mt, K('Registration').a, null, 0], ['Savings (৳)', K('Savings Volume').t, K('Savings Volume').mt, K('Savings Volume').a, null, 1], ['A2M / D2C', K('A2M-D2C').t, K('A2M-D2C').mt, K('A2M-D2C').a, null, 1]]
+    : [['Transaction', sm('tT'), sm('tM'), sm('tA'), ds.every(d => d.k && d.k.tL != null) ? sm('tL') : null, 1], ['PayBill', sm('pT'), sm('pM'), sm('pA'), sm('pL'), 0], ['Registration', sm('rT'), META.days ? sm('rT') / META.days * META.passed : 0, sm('rA'), null, 0], ['Savings (৳)', sm('sT'), META.days ? sm('sT') / META.days * META.passed : 0, sm('sA'), null, 1]];
+  const v = (x, money) => x == null ? '–' : money ? '৳' + bdt(x) : n0(x);
+  const rows = R.map(r => { const p = r[2] ? r[3] / r[2] : null, g = r[4] ? (r[3] - r[4]) / r[4] : null;
+    return '<tr><td><b>' + r[0] + '</b><small>target ' + v(r[1], r[5]) + '</small></td><td>' + v(r[3], r[5]) + '<small>of ' + v(r[2], r[5]) + '</small></td><td>' + (p == null ? '–' : '<span class="pill p-' + (p >= 1 ? 'good' : p >= .9 ? 'warn' : 'bad') + '">' + (p < 1 ? (Math.floor(p * 1000) / 10).toFixed(1) : Math.round(p * 100)) + '%</span>') + '</td><td>' + (r[4] == null ? '<small>–</small>' : '<span class="' + (g >= 0 ? 'up' : 'dn') + '">' + (g >= 0 ? '▲' : '▼') + Math.abs(Math.round(g * 1000) / 10).toFixed(1) + '%</span><small>LM ' + v(r[4], r[5]) + '</small>') + '</td></tr>'; }).join('');
+  const A = baseAg(), up = grRows(A, GRP, 'up').length, dn = grRows(A, GRP, 'down').length;
+  const title = house ? 'House KPI' : ra ? 'KPI · ' + esc(dsoOf(ra)) : sv ? 'KPI · ' + esc(sv) : 'My KPI';
+  return '<div class="sm kpi"><h2>' + title + ' <small>MTD ' + fd(META.date) + ' · day ' + META.passed + '/' + META.days + '</small></h2><table class="kt"><tr><th>KPI</th><th>MTD</th><th>MTD %</th><th>vs last month</th></tr>' + rows + '</table>' +
+    '<div class="grw"><span>Agents growing vs last month:</span><span class="seg2"><button data-grp="trx" class="' + (GRP === 'trx' ? 'on' : '') + '">Transaction</button><button data-grp="pb" class="' + (GRP === 'pb' ? 'on' : '') + '">PayBill</button></span></div>' +
+    '<div class="tiles" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button class="tile t-good" data-gr="up"><span>▲ Growth</span><strong>' + up + '</strong><em>agents</em></button><button class="tile t-bad" data-gr="down"><span>▼ Degrowth</span><strong>' + dn + '</strong><em>agents</em></button></div></div>';
+}
+function renderGr() {
+  const L = $('list'), A = grRows(baseAg(), GRP, GR.d), g = GRL[GRP], m = g[1], l = g[2], adm = ALLV(), ra = $('dso').value, money = GRP === 'trx';
+  $('note').hidden = true; $('route').hidden = true; SHARE_A = A;
+  const v = x => money ? '৳ ' + bdt(x) : n0(x);
+  L.innerHTML = '<div class="lh"><span>' + esc(grTitle()) + ' · ' + A.length + '</span><button data-band="close">✕ Close</button></div>' +
+    (A.length && (adm || ra) ? '<div class="shr"><button class="btn wa" data-share="png">🖼 Send as picture</button>' + (adm ? '<button class="btn" data-share="xlsx">📊 Excel</button>' : '') + '</div>' : '') +
+    (A.length ? A.map((a, i) => { const M = m(a), Lm = l(a), gr = Lm ? (M - Lm) / Lm : null; return '<div class="ag"><span class="small">' + (i + 1) + '</span><button class="open" data-open="' + esc(a.w) + '"><b>' + esc(a.s) + '</b><small>' + esc(a.w) + (ra ? '' : ' · DSO ' + esc(dsoOf(a.ra))) + '</small><small>MTD ' + v(M) + ' · LMTD ' + v(Lm) + ' · ' + (M - Lm >= 0 ? '+' : '−') + v(Math.abs(M - Lm)) + '</small></button><span class="pill p-' + (gr >= 0 ? 'good' : 'bad') + '">' + (gr == null ? 'new' : (gr >= 0 ? '▲' : '▼') + Math.abs(Math.round(gr * 100)) + '%') + '</span></div>'; }).join('') : '<div class="empty">None</div>');
+}
+const grTitle = () => GRL[GRP][0] + (GR.d === 'up' ? ' growth' : ' degrowth') + ' vs last month';
 function renderSum() {
   const S = $('sum'); if (!META || !ME) { S.innerHTML = ''; return; }
   const A = scopeAg(), ra = $('dso').value, d = ra && META.dsos.find(x => x.ra === ra);
@@ -319,15 +358,15 @@ function renderSum() {
   const dr = A.filter(BL.drop[1]).length;
   const old = on('stale') && META.date ? dDiff(today(), META.date) : 0;
   const vc = ME.role === 'dss' ? vsCard() : '';
-  S.innerHTML = vc + (old > 1 ? '<div class="stale">⚠ Data is from ' + fd(META.date) + ' — ' + old + ' days old. Send today\'s data from the laptop (☁ Send to phone app).</div>' : '') + '<div class="sm"><h2>' + (d ? esc(d.dso) : dssSel() ? esc(dssSel()) : ALLV() ? 'All DSOs' : 'All my DSOs') + ' <small>' + A.length + ' agents · MTD% on ' + fd(META.date) + '</small></h2><div class="tiles">' + t('b100', 't-good', 1, 9e9) + t('b90', 't-blue', .9, 1) + t('b80', 't-warn', .8, .9) + '</div>' +
-    (hasY ? '<button class="fall' + (mode === 'drop' ? ' on' : '') + '" data-band="drop"><span>▼ Fell below 100% since yesterday</span><span>' + dr + ' ›</span></button>' : '') + '</div>';
+  S.innerHTML = kpiCard() + (old > 1 ? '<div class="stale">⚠ Data is from ' + fd(META.date) + ' — ' + old + ' days old. Send today\'s data from the laptop (☁ Send to phone app).</div>' : '') + '<div class="sm"><h2>' + (d ? esc(d.dso) : dssSel() ? esc(dssSel()) : ALLV() ? 'All DSOs' : 'All my DSOs') + ' <small>' + A.length + ' agents · MTD% on ' + fd(META.date) + '</small></h2><div class="tiles">' + t('b100', 't-good', 1, 9e9) + t('b90', 't-blue', .9, 1) + t('b80', 't-warn', .8, .9) + '</div>' +
+    (hasY ? '<button class="fall' + (mode === 'drop' ? ' on' : '') + '" data-band="drop"><span>▼ Fell below 100% since yesterday</span><span>' + dr + ' ›</span></button>' : '') + '</div>' + vc;
 }
 /* ---------- share a band list as picture(s) / Excel through the phone's share sheet ---------- */
 let SHARE_A = [];
 const dsoOf = r => { const x = META.dsos.find(d => d.ra === r); return x ? x.dso : ''; };
 function b64Blob(dataUrl, type) { const b = atob(dataUrl.split(',')[1]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Blob([u], { type }); }
-const shTitle = () => mode === 'vis' ? vsTitle() : mode === 'cico' ? ccListTitle() + ' (Cash In / Cash Out)' : BL[mode][0];
-function fileName(ext, part) { const sc = (mode === 'vis' && VS.sup ? VS.sup : $('dso').value ? dsoOf($('dso').value) : dssSel() ? dssSel() : ME.role === 'dss' ? ME.dss : 'All DSOs').replace(/[^A-Za-z0-9]+/g, '_'); return (mode === 'vis' ? VSK[VS.k][0] : mode === 'cico' ? 'CICO_' + ccListTitle() : BL[mode][0]).replace(/[^A-Za-z0-9]+/g, '_').replace(/_+$/, '') + '_' + sc + '_' + META.date + (part ? '_' + part : '') + '.' + ext; }
+const shTitle = () => mode === 'gr' ? grTitle() : mode === 'vis' ? vsTitle() : mode === 'cico' ? ccListTitle() + ' (Cash In / Cash Out)' : BL[mode][0];
+function fileName(ext, part) { const sc = (mode === 'vis' && VS.sup ? VS.sup : $('dso').value ? dsoOf($('dso').value) : dssSel() ? dssSel() : ME.role === 'dss' ? ME.dss : 'All DSOs').replace(/[^A-Za-z0-9]+/g, '_'); return (mode === 'gr' ? grTitle() : mode === 'vis' ? VSK[VS.k][0] : mode === 'cico' ? 'CICO_' + ccListTitle() : BL[mode][0]).replace(/[^A-Za-z0-9]+/g, '_').replace(/_+$/, '') + '_' + sc + '_' + META.date + (part ? '_' + part : '') + '.' + ext; }
 async function shareFiles(files, title) {
   try { if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, title }); return; } }
   catch (e) { if (e && e.name === 'AbortError') return; }
@@ -335,7 +374,7 @@ async function shareFiles(files, title) {
   toast('Saved to your phone — attach it in WhatsApp', 5000);
 }
 function snapCanvas(rows, page, pages, total) {
-  const vis = mode === 'vis', cc = mode === 'cico', drop = mode === 'drop', C = vis ? [['SL', 50, 'r'], ['RA Wallet', 150, 'l'], ['DSO', 215, 'l'], ['Agent Wallet', 150, 'l'], ['Agent Name', 250, 'l'], ['MTD Trx', 130, 'r'], ['MTD %', 100, 'r'], ['Last visit', 170, 'r']] : cc ? [['SL', 50, 'r'], ['RA Wallet', 150, 'l'], ['DSO', 200, 'l'], ['Agent Wallet', 150, 'l'], ['Agent Name', 230, 'l'], ['MTD CI', 120, 'r'], ['LMTD CI', 120, 'r'], ['CI Gr.', 125, 'r'], ['MTD CO', 120, 'r'], ['LMTD CO', 120, 'r'], ['CO Gr.', 115, 'r']] : [['SL', 50, 'r'], ['RA Wallet', 150, 'l'], ['DSO', 215, 'l'], ['Agent Wallet', 150, 'l'], ['Agent Name', 240, 'l'], ['MTD Trx', 120, 'r']].concat(drop ? [['Yest %', 95, 'r']] : []).concat([['MTD %', 95, 'r'], ['Today Tgt', 115, 'r'], ['Today Ach', 115, 'r']]);
+  const gr = mode === 'gr', grM = GRP === 'trx', vis = mode === 'vis', cc = mode === 'cico', drop = mode === 'drop', C = gr ? [['SL', 50, 'r'], ['RA Wallet', 150, 'l'], ['DSO', 215, 'l'], ['Agent Wallet', 150, 'l'], ['Agent Name', 250, 'l'], ['MTD', 130, 'r'], ['LMTD', 130, 'r'], ['Growth', 115, 'r']] : vis ? [['SL', 50, 'r'], ['RA Wallet', 150, 'l'], ['DSO', 215, 'l'], ['Agent Wallet', 150, 'l'], ['Agent Name', 250, 'l'], ['MTD Trx', 130, 'r'], ['MTD %', 100, 'r'], ['Last visit', 170, 'r']] : cc ? [['SL', 50, 'r'], ['RA Wallet', 150, 'l'], ['DSO', 200, 'l'], ['Agent Wallet', 150, 'l'], ['Agent Name', 230, 'l'], ['MTD CI', 120, 'r'], ['LMTD CI', 120, 'r'], ['CI Gr.', 125, 'r'], ['MTD CO', 120, 'r'], ['LMTD CO', 120, 'r'], ['CO Gr.', 115, 'r']] : [['SL', 50, 'r'], ['RA Wallet', 150, 'l'], ['DSO', 215, 'l'], ['Agent Wallet', 150, 'l'], ['Agent Name', 240, 'l'], ['MTD Trx', 120, 'r']].concat(drop ? [['Yest %', 95, 'r']] : []).concat([['MTD %', 95, 'r'], ['Today Tgt', 115, 'r'], ['Today Ach', 115, 'r']]);
   const W = C.reduce((s, c) => s + c[1], 0) + 40, RH = 44, H = 150 + RH * (rows.length + 1) + 50;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
   g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H); g.fillStyle = '#bfe3ee'; g.fillRect(0, 0, W, 112);
@@ -349,15 +388,15 @@ function snapCanvas(rows, page, pages, total) {
     y += RH; g.fillStyle = i % 2 ? '#f4f7f2' : '#ffffff'; g.fillRect(20, y, W - 40, RH);
     const ok = a.tt > 0 ? a.td >= a.tt : null, sl = (page - 1) * 25 + i + 1;
     const gp = g => g == null || !isFinite(g) ? '–' : (g > 0 ? '+' : '') + (Math.round(g * 1000) / 10).toFixed(1) + '%';
-    const v = vis ? [sl, a.ra, dsoOf(a.ra), a.w, a.s, bdt(a.m), pct(a.p), a._d == null ? 'none in 30 days' : a._d === 0 ? 'today' : a._d + ' days ago'] : cc ? [sl, a.ra, dsoOf(a.ra), a.w, a.s, bdt(a.mi), a.li == null ? '–' : bdt(a.li), gp(ccg(a.mi, a.li)), bdt(a.mo), a.lo == null ? '–' : bdt(a.lo), gp(ccg(a.mo, a.lo))] : [sl, a.ra, dsoOf(a.ra), a.w, a.s, bdt(a.m)].concat(drop ? [pct(a.y)] : []).concat([pct(a.p), n0(a.tt), n0(a.td)]);
+    const v = gr ? (() => { const M = GRL[GRP][1](a), Lm = GRL[GRP][2](a), q = Lm ? (M - Lm) / Lm : null, f = x => grM ? bdt(x) : n0(x); return [sl, a.ra, dsoOf(a.ra), a.w, a.s, f(M), f(Lm), q == null ? 'new' : (q > 0 ? '+' : q < 0 ? '-' : '') + Math.abs(Math.round(q * 1000) / 10).toFixed(1) + '%']; })() : vis ? [sl, a.ra, dsoOf(a.ra), a.w, a.s, bdt(a.m), pct(a.p), a._d == null ? 'none in 30 days' : a._d === 0 ? 'today' : a._d + ' days ago'] : cc ? [sl, a.ra, dsoOf(a.ra), a.w, a.s, bdt(a.mi), a.li == null ? '–' : bdt(a.li), gp(ccg(a.mi, a.li)), bdt(a.mo), a.lo == null ? '–' : bdt(a.lo), gp(ccg(a.mo, a.lo))] : [sl, a.ra, dsoOf(a.ra), a.w, a.s, bdt(a.m)].concat(drop ? [pct(a.y)] : []).concat([pct(a.p), n0(a.tt), n0(a.td)]);
     x = 20; g.font = '19px system-ui,Segoe UI,Roboto,sans-serif';
-    C.forEach((c, j) => { const last = !cc && !vis && j === C.length - 1, isP = !cc && c[0] === 'MTD %', isG = cc && /Gr\./.test(c[0]);
+    C.forEach((c, j) => { const last = !cc && !vis && !gr && j === C.length - 1, isP = !cc && c[0] === 'MTD %', isG = (cc && /Gr\./.test(c[0])) || (gr && c[0] === 'Growth');
       g.fillStyle = isG ? (String(v[j]).charAt(0) === '+' ? '#0a7d1f' : String(v[j]).charAt(0) === '-' ? '#b42324' : '#13242e') : last && ok != null ? (ok ? '#0a7d1f' : '#b42324') : isP ? (a.p >= 1 ? '#0a7d1f' : a.p >= .9 ? '#1f5fa8' : a.p >= .8 ? '#8a5a00' : '#b42324') : '#13242e';
       if (isP || last || isG) g.font = 'bold 19px system-ui,Segoe UI,Roboto,sans-serif'; else g.font = '19px system-ui,Segoe UI,Roboto,sans-serif';
       g.textAlign = c[2] === 'r' ? 'right' : 'left'; g.fillText(fit(v[j], c[1] - 16), c[2] === 'r' ? x + c[1] - 10 : x + 8, y + 29); x += c[1]; });
   });
   g.textAlign = 'left'; g.font = '17px system-ui,Segoe UI,Roboto,sans-serif'; g.fillStyle = '#5b6b74';
-  g.fillText(vis ? 'Last visit = latest visit note' + (VS.sup ? ' by ' + VS.sup : '') + ' · biggest agents first' : cc ? 'MTD vs same day last month (LMTD) · CI = Cash In, CO = Cash Out · ' + (CCL.find(x => x.k === CCP.list) || CCL[0]).s : 'Today Ach green = reached today\'s target, red = not yet' + (drop ? ' · Yest % = MTD% the day before' : ''), 20, H - 18);
+  g.fillText(gr ? GRL[GRP][0] + ' MTD vs same day last month (LMTD)' : vis ? 'Last visit = latest visit note' + (VS.sup ? ' by ' + VS.sup : '') + ' · biggest agents first' : cc ? 'MTD vs same day last month (LMTD) · CI = Cash In, CO = Cash Out · ' + (CCL.find(x => x.k === CCP.list) || CCL[0]).s : 'Today Ach green = reached today\'s target, red = not yet' + (drop ? ' · Yest % = MTD% the day before' : ''), 20, H - 18);
   return cv;
 }
 function sharePictures() {
@@ -395,6 +434,12 @@ function xlsxBlob(head, rows, widths, fmts) {
 }
 function shareExcel() {
   const A = SHARE_A, drop = mode === 'drop';
+  if (mode === 'gr') {
+    const H = [['SL', 6, ''], ['RA Wallet', 14, ''], ['DSO Name', 22, ''], ['Supervisor Name', 22, ''], ['Agent Wallet', 14, ''], ['Shop Name', 28, ''], ['Shop Address', 36, ''], ['MTD ' + GRL[GRP][0], 15, 'n'], ['LMTD ' + GRL[GRP][0], 15, 'n'], ['Difference', 14, 'n'], ['Growth', 10, '%'], ['MTD Trx %', 10, '%']];
+    const rows = A.map((a, i) => { const d = META.dsos.find(x => x.ra === a.ra) || {}, M = GRL[GRP][1](a), Lm = GRL[GRP][2](a); return [i + 1, a.ra, d.dso || '', a.dss || d.dss || '', a.w, a.s, a.ad, M, Lm, M - Lm, Lm ? (M - Lm) / Lm : null, a.p]; });
+    shareFiles([new File([xlsxBlob(H.map(h => h[0]), rows, H.map(h => h[1]), H.map(h => h[2]))], fileName('xlsx'), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })], shTitle());
+    return;
+  }
   if (mode === 'vis') {
     const H = [['SL', 6, ''], ['RA Wallet', 14, ''], ['DSO Name', 22, ''], ['Supervisor Name', 22, ''], ['Agent Wallet', 14, ''], ['Shop Name', 28, ''], ['Shop Address', 36, ''], ['MTD %', 9, '%'], ['MTD Achievement', 14, 'n'], ['Monthly Target', 14, 'n'], ['Last visit date', 13, ''], ['Days since last visit', 11, '']];
     const rows = A.map((a, i) => { const d = META.dsos.find(x => x.ra === a.ra) || {}; return [i + 1, a.ra, d.dso || '', a.dss || d.dss || '', a.w, a.s, a.ad, a.p, a.m, a.t, a._lv || 'none in 30 days', a._d == null ? '' : a._d]; });
@@ -497,9 +542,11 @@ async function render() {
   $('route').hidden = true;
   LVM = on('lastVisit') ? lastVisitMap() : {};
   renderSum();
+  $('sum').hidden = mode === 'notes' || mode === 'cico' || (mode === 'vis' && !!VS.sup);
   const tb = document.querySelector('#mode [data-m="top"]'); if (tb) tb.textContent = ra ? 'Top 10' : 'Top 50';
   if (mode === 'cico') return ALLV() ? renderCicoP() : (mode = 'top', render());
   if (mode === 'vis') return renderVis();
+  if (mode === 'gr') return renderGr();
   if (BL[mode]) return renderBand();
   if (mode === 'notes') return renderNotes();
   if (!META) { L.innerHTML = ''; N.hidden = false; N.textContent = ME ? 'No data yet.' : ''; return; }
@@ -716,6 +763,8 @@ document.addEventListener('click', e => {
     api({ action: 'setDone', token: ME.token, wallet: k.slice(0, i), finding: k.slice(i + 1), done: v }).then(r => { DONE = {}; (r.done || []).forEach(x => DONE[x.key] = x); toast(v ? '✔ Marked done' : 'Marked open again'); renderNotes(); }).catch(er => { toast('✖ ' + (/Unknown action/.test(er.message) ? 'Update Code.gs to version 1.4 first' : er.message), 7000); renderNotes(); }); return; }
   if (e.target.closest('[data-ncl]')) { nCl = !nCl; renderNotes(); return; }
   const nf = e.target.closest('[data-nf]'); if (nf) { nFind = nFind === +nf.dataset.nf ? -1 : +nf.dataset.nf; renderNotes(); return; }
+  const gp = e.target.closest('[data-grp]'); if (gp) { GRP = gp.dataset.grp; LS.set('grp', GRP); render(); return; }
+  const gb = e.target.closest('[data-gr]'); if (gb) { GR = { d: gb.dataset.gr }; mode = 'gr'; document.querySelectorAll('#mode button').forEach(b => b.classList.remove('on')); render(); $('list').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   const vsb = e.target.closest('[data-vs]'); if (vsb) { const v = vsb.dataset.vs.split('|'); VS = { k: v[0], sup: v[1] || '' }; mode = 'vis'; document.querySelectorAll('#mode button').forEach(b => b.classList.remove('on')); render(); $('list').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   if (e.target.closest('[data-vsclose]')) { mode = VS.sup ? 'notes' : 'top'; document.querySelectorAll('#mode button').forEach(b => b.classList.toggle('on', b.dataset.m === mode)); render(); return; }
   const cl = e.target.closest('[data-ccl]'); if (cl) { CCP.list = cl.dataset.ccl; renderCicoP(); return; }
