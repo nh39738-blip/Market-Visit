@@ -465,20 +465,20 @@ const CCL = [
   { k: 'co100', t: '100% Cash Out', s: 'Only Cash Out this month, no Cash In (≥ ৳3 lakh)', f: a => a.mi === 0 && a.mo >= 300000, o: (a, b) => b.mo - a.mo }];
 const ccg = (m, l) => l ? (m - l) / l : null;
 const gtx = g => g == null || !isFinite(g) ? '–' : '<span class="' + (g > 0 ? 'up' : g < 0 ? 'dn' : '') + '">' + (g > 0 ? '▲' : g < 0 ? '▼' : '') + Math.abs(Math.round(g * 1000) / 10).toFixed(1) + '%</span>';
-function ccAggP(R) { const o = { n: R.length, mi: 0, li: 0, mo: 0, lo: 0, hasL: false }; R.forEach(a => { o.mi += a.mi || 0; o.mo += a.mo || 0; if (a.li != null) { o.hasL = true; o.li += a.li; o.lo += a.lo || 0; } }); CCL.forEach(L => o[L.k] = R.filter(L.f).length); return o; }
+function ccAggP(R, ds) { const o = { n: R.length, mi: 0, li: 0, mo: 0, lo: 0, hasL: false }; R.forEach(a => { o.mi += a.mi || 0; o.mo += a.mo || 0; if (a.li != null) { o.hasL = true; o.li += a.li; o.lo += a.lo || 0; } }); (ds || []).forEach(d => { const k = d.k || {}; o.mi += k.iCi || 0; o.mo += k.iCo || 0; if (o.hasL && k.iLi != null) { o.li += k.iLi; o.lo += k.iLo || 0; } }); CCL.forEach(L => o[L.k] = R.filter(L.f).length); return o; }
 function ccListTitle() { return (CCL.find(x => x.k === CCP.list) || CCL[0]).t.replace('⚠ ', ''); }
 function renderCicoP() {
   const L = $('list'); $('note').hidden = true; $('route').hidden = true;
   const all = baseAg();
   if (!all.some(a => a.mi != null)) { L.innerHTML = '<div class="empty">Cash In / Cash Out data is not in the phone yet. On the laptop, open the new DASHBOARD.html and press ☁ Send to phone app.</div>'; return; }
-  const ra = $('dso').value, sv = dssSel(), T = ccAggP(all), hasL = T.hasL;
+  const ra = $('dso').value, sv = dssSel(), T = ccAggP(all, META.dsos.filter(d => ra ? d.ra === ra : sv ? d.dss === sv : true)), hasL = T.hasL;
   const scope = ra ? 'DSO ' + dsoOf(ra) : sv || 'All supervisors';
   let h = '<div class="lh"><span>CI / CO growth · ' + esc(scope) + '</span></div>' + (hasL ? '' : '<div class="stale">Last month\'s Cash In / Cash Out is not loaded on the laptop, so growth can\'t be shown.</div>') +
     '<div class="sm"><div class="tiles"><div class="tile t-good"><span>Cash In</span><strong style="font-size:17px">৳' + bdt(T.mi) + '</strong><em>' + gtx(ccg(T.mi, T.li)) + ' vs LMTD</em></div><div class="tile t-blue"><span>Cash Out</span><strong style="font-size:17px">৳' + bdt(T.mo) + '</strong><em>' + gtx(ccg(T.mo, T.lo)) + ' vs LMTD</em></div><div class="tile t-warn"><span>CI share</span><strong style="font-size:17px">' + (T.mi + T.mo ? Math.round(T.mi / (T.mi + T.mo) * 100) + '%' : '–') + '</strong><em>LM ' + (T.li + T.lo ? Math.round(T.li / (T.li + T.lo) * 100) + '%' : '–') + '</em></div></div></div>';
   // breakdown: supervisors (nothing chosen) → DSOs (supervisor chosen)
   if (!ra) {
     const byDss = !sv, keys = byDss ? [...new Set(META.dsos.map(d => d.dss).filter(x => x && x !== 'No DSS'))].sort() : META.dsos.filter(d => d.dss === sv).map(d => d.ra);
-    const rows = keys.map(k => Object.assign({ k, name: byDss ? k : dsoOf(k) }, ccAggP(all.filter(a => byDss ? a.dss === k : a.ra === k)))).sort((a, b) => (ccg(b.mi, b.li) || -9) - (ccg(a.mi, a.li) || -9));
+    const rows = keys.map(k => Object.assign({ k, name: byDss ? k : dsoOf(k) }, ccAggP(all.filter(a => byDss ? a.dss === k : a.ra === k), META.dsos.filter(d => byDss ? d.dss === k : d.ra === k)))).sort((a, b) => (ccg(b.mi, b.li) || -9) - (ccg(a.mi, a.li) || -9));
     h += '<h3 class="sec">' + (byDss ? 'Supervisors' : 'DSOs of ' + esc(sv)) + ' <small style="font-weight:400;color:var(--mut)">· tap a row</small></h3><div style="overflow-x:auto"><table class="cct"><tr><th>' + (byDss ? 'Supervisor' : 'DSO') + '</th><th>CI</th><th>CI gr.</th><th>CO</th><th>CO gr.</th><th>Trx gr.</th><th>⚠</th><th>100% CI</th><th>100% CO</th></tr>' +
       rows.map(r => '<tr data-ccp="' + esc((byDss ? 'dss:' : 'dso:') + r.k) + '"><td><b>' + esc(r.name) + '</b></td><td>' + bdt(r.mi) + '</td><td>' + gtx(ccg(r.mi, r.li)) + '</td><td>' + bdt(r.mo) + '</td><td>' + gtx(ccg(r.mo, r.lo)) + '</td><td>' + gtx(ccg(r.mi + r.mo, r.li + r.lo)) + '</td><td><b style="color:var(--bad)">' + r.sus + '</b></td><td>' + r.ci100 + '</td><td>' + r.co100 + '</td></tr>').join('') + '</table></div>';
   }
