@@ -852,8 +852,9 @@ const wlOf = k => WL.find(x => x.k === k) || WL[0];
 const wDays = (a, k) => a.wk ? a.wk[wlOf(k).i] || 0 : 0;
 const wRows = (A, k) => A.filter(a => wDays(a, k) > 0).sort((x, y) => wDays(y, k) - wDays(x, k) || ((y.m || 0) + (y.bal || 0)) - ((x.m || 0) + (x.bal || 0)));
 const wTag = d => d >= 3 ? '<span class="rp r3">' + d + ' days</span>' : d === 2 ? '<span class="rp r2">2 days</span>' : '';
-const fbPlain = f => [f.reason, f.text].filter(Boolean).join(' · ');
-const fbTxt = f => (f.reason ? esc(f.reason) + (f.text ? ' · ' : '') : '') + (f.text ? '“' + esc(f.text) + '”' : '');
+const fbR = f => f.reason && f.reason !== 'Feedback' ? f.reason : '';
+const fbPlain = f => [fbR(f), f.text].filter(Boolean).join(' · ');
+const fbTxt = f => (fbR(f) ? esc(fbR(f)) + (f.text ? ' · ' : '') : '') + (f.text ? '“' + esc(f.text) + '”' : '');
 const fbFor = (w, k) => WFB.filter(f => f.wallet === w && f.list === k).sort((x, y) => x.at < y.at ? 1 : -1)[0];
 const fbToday = (w, k) => WFB.some(f => f.wallet === w && f.list === k && f.date === META.date);
 async function loadWfb() { if (!ME) return; try { const r = await api({ action: 'myWfb', token: ME.token, since: [dayBack(30), today().slice(0, 8) + '01'].sort()[0] }); WFB = r.fb || []; WFB_OLD = false; } catch (e) { if (/Unknown action/.test(e.message)) WFB_OLD = true; } }
@@ -896,7 +897,7 @@ $('wSave').onclick = async () => {
   if (!wform) return; const t = ($('wText') || {}).value || '';
   if (!t.trim()) { toast('✖ Write the feedback first', 5000); return; }
   $('wSave').disabled = true; $('wSave').textContent = 'Sending…';
-  try { const r = await api({ action: 'wfb', token: ME.token, fb: { wallet: wform.a.w, list: wform.list, text: t.trim(), date: META.date, days: wform.days } }); WFB.push(r.fb); toast('✔ Feedback sent', 4000); $('wform').hidden = true; render(); }
+  try { const r = await api({ action: 'wfb', token: ME.token, fb: { wallet: wform.a.w, list: wform.list, reason: 'Feedback', text: t.trim(), date: META.date, days: wform.days } }); WFB.push(r.fb); toast('✔ Feedback sent', 4000); $('wform').hidden = true; render(); }
   catch (e) { toast('✖ ' + (/fetch|network|Load failed/i.test(e.message) ? 'No internet — try again when online' : /Unknown action|Choose a reason/.test(e.message) ? 'The Google Sheet script is old — admin must deploy the new Code.gs' : e.message), 7000); }
   $('wSave').disabled = false; $('wSave').textContent = '✔ Submit feedback';
 };
@@ -911,7 +912,7 @@ function renderWfb() {
   const sups = (sv ? [sv] : supList()).map(s => { const r = R.filter(a => a.dss === s), g = r.filter(a => fbToday(a.w, WK)).length; return { s, n: r.length, g, r3: r.filter(a => wDays(a, WK) >= 3).length }; });
   h += '<h3 class="sec">' + esc(x.t) + '</h3><table class="skt"><tr><th>Supervisor</th><th>Agents</th><th>🔴 3+ days</th><th>Given</th><th>Missing</th></tr>' + sups.map(r => '<tr><td>' + esc(r.s) + '</td><td>' + r.n + '</td><td>' + r.r3 + '</td><td>' + r.g + '</td><td style="color:var(--bad);font-weight:700">' + (r.n - r.g) + '</td></tr>').join('') + '</table>';
   const from = WF.d ? dayBack(WF.d) : META.date, F = WFB.filter(f => f.list === WK && (f.date || '') >= from && (!sv || f.dss === sv) && (!ra || f.dso === dsoOf(ra))).sort((p, q) => p.at < q.at ? 1 : -1);
-  const rc = {}; F.forEach(f => { if (f.reason) rc[f.reason] = (rc[f.reason] || 0) + 1; });
+  const rc = {}; F.forEach(f => { if (fbR(f)) rc[f.reason] = (rc[f.reason] || 0) + 1; });
   SHARE_A = F.map(f => Object.assign({ _fb: f }, A.find(a => a.w === f.wallet) || { w: f.wallet, s: f.shop, ra: '' }));
   h += '<h3 class="sec">Feedback</h3><div class="seg">' + [[0, 'Data day'], [7, '7 days'], [30, '30 days']].map(q => '<button data-wfd="' + q[0] + '" class="' + (WF.d === q[0] ? 'on' : '') + '">' + q[1] + '</button>').join('') + '</div>' +
     (Object.keys(rc).length ? '<p class="small" style="margin:4px 0">Top reasons: ' + Object.keys(rc).sort((p, q) => rc[q] - rc[p]).map(k => esc(k) + ' ' + rc[k]).join(' · ') + '</p>' : '') +
