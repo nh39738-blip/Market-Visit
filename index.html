@@ -872,10 +872,16 @@ async function liveUpload(f) {
     st('Reading the file…');
     const load = u => new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = u; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
     if (!window.XLSX) { try { await load('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'); } catch (x) { try { await load('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'); } catch (y) { throw new Error('Could not load the Excel reader — check the internet'); } } }
-    const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }), ws = wb.Sheets[wb.SheetNames[0]], rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null });
-    const hi = rows.findIndex(r => r && r.some(c => String(c == null ? '' : c).trim().toLowerCase() === 'agent wallet'));
-    if (hi < 0) throw new Error('This is not a Live Agent Service file (no "Agent Wallet" column)');
-    const H = {}; rows[hi].forEach((c, j) => { if (c != null) H[String(c).trim().toLowerCase()] = j; });
+    const buf = await f.arrayBuffer(), u8 = new Uint8Array(buf.slice(0, 8)), head = Array.from(u8).map(b => b.toString(16).padStart(2, '0')).join(' ');
+    const info = 'File: ' + esc(f.name) + ' · ' + Math.round(f.size / 1024) + ' KB · type ' + esc(f.type || '?') + ' · starts ' + head;
+    let wb; try { wb = XLSX.read(buf, { type: 'array' }); }
+    catch (x) { throw new Error((/encrypt|password|protect/i.test(x.message) ? 'This file is protected (company encryption / sensitivity label), so the phone cannot read it.' : 'The phone could not read this file: ' + esc(x.message)) + '<br><span class="small">' + info + '</span>'); }
+    const cl = c => String(c == null ? '' : c).replace(/[\u00a0\u200b\ufeff]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+    let rows = null, hi = -1, firsts = [];
+    for (const nm of wb.SheetNames) { const r = XLSX.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: true, defval: null }); firsts.push(esc(nm) + ': ' + esc((r.find(x => x && x.some(c => c != null)) || []).filter(c => c != null).slice(0, 6).join(' | ')));
+      const i = r.findIndex(x => x && x.some(c => cl(c) === 'agent wallet')); if (i >= 0) { rows = r; hi = i; break; } }
+    if (!rows) throw new Error((wb.SheetNames.some(n => /encrypt|dataspace/i.test(n)) ? 'This file is protected (company encryption / sensitivity label), so the phone cannot read it.' : 'No "Agent Wallet" column in this file.') + '<br><span class="small">' + info + '<br>Sheets: ' + firsts.join('<br>') + '</span>');
+    const H = {}; rows[hi].forEach((c, j) => { if (c != null) H[cl(c)] = j; });
     const need = ['agent wallet', 'cash in amount', 'cash out amount', 'b2b lifting amount', 'b2b refund amount'], miss = need.filter(k => H[k] == null);
     if (miss.length) throw new Error('Columns missing: ' + miss.join(', '));
     const num = v => { const n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isFinite(n) ? n : 0; };
@@ -890,7 +896,7 @@ async function liveUpload(f) {
     const res = await api({ action: 'pushLive', token: ME.token, live: { date: date || today(), rows: out } });
     st('✔ Live ' + fd(res.live.date) + ' sent · ' + out.length + ' agents · Cash In ৳ ' + bdt(sum(1)) + ' · Cash Out ৳ ' + bdt(sum(2)) + ' · B2B in ৳ ' + bdt(sum(3)) + ' · B2B out ৳ ' + bdt(sum(4)) + (date && date !== today() ? '<br><b style="color:var(--bad)">⚠ The file is for ' + fd(date) + ', not today.</b>' : '') + '<br>Supervisors see it after ⟳ Refresh.');
     WMODE = 't'; await loadData();
-  } catch (e) { st('✖ ' + (/Unknown action/.test(e.message) ? 'The Google Sheet script is old — paste the new Code.gs and deploy a new version' : esc(e.message))); }
+  } catch (e) { st('✖ ' + (/Unknown action/.test(e.message) ? 'The Google Sheet script is old — paste the new Code.gs and deploy a new version' : e.message)); }
 }
 /* ---------- Daily Watch: 4 lists, days in a row, supervisor feedback ---------- */
 const WL = [
