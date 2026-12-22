@@ -307,7 +307,7 @@ $('loginBtn').onclick = async () => {
   if (!API()) { $('loginMsg').textContent = 'Connection missing — open the shared link'; return; }
   if (!$('uSel').value.trim() || !$('pwIn').value) { $('loginMsg').textContent = 'Type your login name and password'; return; }
   $('loginBtn').disabled = true; $('loginMsg').textContent = 'Checking…';
-  try { const r = await api({ action: 'login', user: $('uSel').value.trim(), password: $('pwIn').value }); ME = { token: r.token, user: r.user, role: r.role, dss: r.dss, exp: r.exp }; $('dso').innerHTML = ''; $('dss').innerHTML = ''; mode = 'home'; NAV = []; document.querySelectorAll('#mode button').forEach(b => b.classList.toggle('on', b.dataset.m === 'home')); LS.set('me', ME); LS.set('lastUser', r.user); $('pwIn').value = ''; $('login').hidden = true; await loadData(); }
+  try { const r = await api({ action: 'login', user: $('uSel').value.trim(), password: $('pwIn').value }); if (r.role === 'dso') { $('loginMsg').textContent = 'This is a DSO login — it works in the DHAMAKA app (open the DHAMAKA link).'; $('loginBtn').disabled = false; return; } ME = { token: r.token, user: r.user, role: r.role, dss: r.dss, exp: r.exp }; $('dso').innerHTML = ''; $('dss').innerHTML = ''; mode = 'home'; NAV = []; document.querySelectorAll('#mode button').forEach(b => b.classList.toggle('on', b.dataset.m === 'home')); LS.set('me', ME); LS.set('lastUser', r.user); $('pwIn').value = ''; $('login').hidden = true; await loadData(); }
   catch (e) { $('loginMsg').textContent = '✖ ' + e.message; }
   $('loginBtn').disabled = false;
 };
@@ -377,8 +377,8 @@ function kpiCard() {
   const ra = $('dso').value, sv = dssSel(), house = ALLV() && !ra && !sv, ds = META.dsos.filter(d => ra ? d.ra === ra : sv ? d.dss === sv : true), sm = k => ds.reduce((s, d) => s + ((d.k || {})[k] || 0), 0);
   if (!house && !ds.some(d => d.k)) return '';
   const K = n => (META.kpis || []).find(k => k.n === n) || {}, hl = META.hl || {};
-  const R = house ? [['Transaction', K('Transaction').t, K('Transaction').mt, K('Transaction').a, hl.tOk ? hl.t : null, 1], ['PayBill', K('PayBill').t, K('PayBill').mt, K('PayBill').a, hl.p, 0], ['Registration', K('Registration').t, K('Registration').mt, K('Registration').a, null, 0], ['Savings (৳)', K('Savings Volume').t, K('Savings Volume').mt, K('Savings Volume').a, null, 1], ['A2M / D2C', K('A2M-D2C').t, K('A2M-D2C').mt, K('A2M-D2C').a, null, 1]]
-    : [['Transaction', sm('tT'), sm('tM'), sm('tA'), ds.every(d => d.k && d.k.tL != null) ? sm('tL') : null, 1], ['PayBill', sm('pT'), sm('pM'), sm('pA'), sm('pL'), 0], ['Registration', sm('rT'), META.days ? sm('rT') / META.days * META.passed : 0, sm('rA'), null, 0], ['Savings (৳)', sm('sT'), META.days ? sm('sT') / META.days * META.passed : 0, sm('sA'), null, 1]];
+  const R = house ? [['Transaction', K('Transaction').t, K('Transaction').mt, K('Transaction').a, hl.tOk ? hl.t : null, 1], ['PayBill', K('PayBill').t, K('PayBill').mt, K('PayBill').a, hl.p, 0], ['Registration', K('Registration').t, K('Registration').mt, K('Registration').a, null, 0], ['Savings (count)', K('Savings Count').t, K('Savings Count').mt, K('Savings Count').a, null, 0], ['A2M / D2C', K('A2M-D2C').t, K('A2M-D2C').mt, K('A2M-D2C').a, null, 1]]
+    : [['Transaction', sm('tT'), sm('tM'), sm('tA'), ds.every(d => d.k && d.k.tL != null) ? sm('tL') : null, 1], ['PayBill', sm('pT'), sm('pM'), sm('pA'), sm('pL'), 0], ['Registration', sm('rT'), META.days ? sm('rT') / META.days * META.passed : 0, sm('rA'), null, 0], ['Savings (count)', sm('scT'), META.days ? sm('scT') / META.days * META.passed : 0, sm('scA'), null, 0]];
   const v = (x, money) => x == null ? '–' : money ? '৳' + bdt(x) : n0(x);
   const rows = R.map(r => { const p = r[2] ? r[3] / r[2] : null, g = r[4] ? (r[3] - r[4]) / r[4] : null;
     return '<tr><td><b>' + r[0] + '</b><small>target ' + v(r[1], r[5]) + '</small></td><td>' + v(r[3], r[5]) + '<small>of ' + v(r[2], r[5]) + '</small></td><td>' + (p == null ? '–' : '<span class="pill p-' + (p >= 1 ? 'good' : p >= .9 ? 'warn' : 'bad') + '">' + (p < 1 ? (Math.floor(p * 1000) / 10).toFixed(1) : Math.round(p * 100)) + '%</span>') + '</td><td>' + (r[4] == null ? '<small>–</small>' : '<span class="' + (g >= 0 ? 'up' : 'dn') + '">' + (g >= 0 ? '▲' : '▼') + Math.abs(Math.round(g * 1000) / 10).toFixed(1) + '%</span><small>LM ' + v(r[4], r[5]) + '</small>') + '</td></tr>'; }).join('');
@@ -850,11 +850,11 @@ function renderNeed() {
 
 /* ---------- live data of today (Live Agent Service): admin uploads the file from the phone, everyone sees it in Daily Watch → Today ---------- */
 let LIVE = null, WMODE = 'y', LK = 'l2';
-function setLive(L) { LIVE = null; if (!L || !L.rows) return; const m = {}; L.rows.forEach(r => { m[r[0]] = { ci: r[1], co: r[2], li: r[3], re: r[4], ck: r[5] }; }); LIVE = { date: L.date, at: L.at, n: L.n, m }; }
+function setLive(L) { LIVE = null; if (!L || !L.rows) return; const m = {}; L.rows.forEach(r => { m[r[0]] = { ci: r[1], co: r[2], li: r[3], re: r[4], ck: r[5] }; }); LIVE = { date: L.date, at: L.at, time: L.time || '', n: L.n, m }; }
 const LL = [{ k: 'l2', c: 'w2', t: 'B2B today, no transaction yet', sh: 'B2B, no trx (live)' }, { k: 'l3', c: 'w3', t: 'Transaction today, no B2B yet', sh: 'Trx, no B2B (live)' }, { k: 'l0', c: 'w1', t: 'Nothing today (no B2B, no trx)', sh: 'Nothing today (live)' }];
 const lvOf = a => LIVE && LIVE.m[a.w];
 const lvKind = v => { if (!v) return ''; const t = v.ci + v.co > 0, b = v.li + v.re > 0; return b && !t ? 'l2' : t && !b ? 'l3' : !t && !b ? 'l0' : 'ok'; };
-const lvAt = () => LIVE ? fd(LIVE.date) + ' · uploaded ' + new Date(LIVE.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '';
+const lvAt = () => LIVE ? fd(LIVE.date) + (LIVE.time ? ' · file of ' + LIVE.time : '') + ' · sent ' + new Date(LIVE.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '';
 function renderLive(A, h0) {
   const L = $('list'), adm = ALLV(), inF = A.filter(lvOf), miss = A.length - inF.length;
   let h = h0 + '<div class="lvb">🟢 Live data of ' + esc(lvAt()) + (LIVE.date !== today() ? ' <b style="color:var(--bad)">· not today</b>' : '') + '</div><div class="sm"><h2>Today so far <small>' + inF.length + ' agents in the live file' + (miss ? ' · ' + miss + ' not in it' : '') + '</small></h2><div class="wt">' +
@@ -1056,9 +1056,10 @@ document.addEventListener('change', e => { const s = e.target.closest('[data-sel
 $('dso').onchange = () => { LS.set('dso', $('dso').value); sel = {}; render(); };
 $('dss').onchange = () => { LS.set('dss', $('dss').value); $('dso').value = ''; LS.set('dso', ''); fillDso(); sel = {}; render(); };
 $('q').oninput = () => render();
-$('menuBtn').onclick = () => { $('lvBox').hidden = !(ME && ME.role === 'admin'); $('acct').innerHTML = ME ? 'Logged in as <b>' + esc(ME.user) + '</b>' + (ME.role === 'admin' ? ' (all DSOs)' : ME.role === 'manager' ? ' (manager · all DSOs, view only)' : ' · ' + esc(ME.dss) + ' (own DSOs only)') + '<br>Data: ' + (META ? fd(META.date) : '–') : ''; const q = LS.get('queue') || []; $('qInfo').textContent = q.length ? '⏳ ' + q.length + ' note(s) waiting for internet' : ''; $('menu').hidden = false; };
+$('menuBtn').onclick = () => { $('lvBox').hidden = true; $('acct').innerHTML = ME ? 'Logged in as <b>' + esc(ME.user) + '</b>' + (ME.role === 'admin' ? ' (all DSOs)' : ME.role === 'manager' ? ' (manager · all DSOs, view only)' : ' · ' + esc(ME.dss) + ' (own DSOs only)') + '<br>Data: ' + (META ? fd(META.date) : '–') : ''; const q = LS.get('queue') || []; $('qInfo').textContent = q.length ? '⏳ ' + q.length + ' note(s) waiting for internet' : ''; $('menu').hidden = false; };
 $('reload').onclick = () => { $('menu').hidden = true; loadData(); };
 ME = LS.get('me');
+if (ME && ME.role === 'dso') { ME = null; LS.set('me', null); }
 if (!API() || !ME || ME.exp < Date.now()) showLogin(); else { const c = LS.get('data'); if (c) { setData(c); sub(); fillDso(); render(); } loadData(); }
 
 }
