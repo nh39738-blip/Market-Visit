@@ -642,6 +642,17 @@ function lbTile(a) {
   const sub = [b.r ? 'Receive ' + fd(b.r[0]) + ' ৳ ' + bdt(b.r[1]) : '', b.s ? 'Send ' + fd(b.s[0]) + ' ৳ ' + bdt(b.s[1]) : ''].filter(Boolean).join(' · ');
   return K('Last B2B', '<span class="pill ' + cls + '">' + main + '</span>', age + (sub ? '<br>' + sub : ''));
 }
+/* when the numbers on this page are from: MTD from the DTR, today from the live file */
+function updTill() {
+  const sent = LIVE && LIVE.at ? LIVE.at : META.made, t = sent ? new Date(sent).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '';
+  return '<div class="lvb" style="margin:8px 0">🕒 <b>Data updated till</b><br>MTD: <b>' + fd(META.date) + '</b> (DTR) · Today: ' + (LIVE ? '<b>' + fd(LIVE.date) + (LIVE.time ? ', ' + esc(LIVE.time) : '') + '</b> (live file)' : '<b>no live data yet</b>') + (t ? '<br><span class="small">sent to phones ' + t + '</span>' : '') + '</div>'; }
+function ciCoTile(a) { const mi = a.mi || 0, mo = a.mo || 0, tot = mi + mo, pi = tot ? Math.round(mi / tot * 100) : 0;
+  return K('MTD Cash In / Cash Out', '<span style="display:block;font-size:.8em">CI ৳ ' + bdt(mi) + '</span><span style="display:block;font-size:.8em">CO ৳ ' + bdt(mo) + '</span>',
+    (tot ? '<span style="display:flex;height:6px;border-radius:3px;overflow:hidden;margin:4px 0"><i style="width:' + pi + '%;background:#60a5fa"></i><i style="width:' + (100 - pi) + '%;background:#f0a35e"></i></span>CI ' + pi + '% · CO ' + (100 - pi) + '% of MTD' : 'no transaction this month')); }
+function todayTile(a) { const v = LIVE && LIVE.m ? LIVE.m[a.w] : null;
+  if (!LIVE) return K('Today so far', '–', 'today\'s live data not sent yet');
+  if (!v) return K('Today so far (' + fd(LIVE.date) + ')', '–', 'not in the live file' + (LIVE.time ? ' of ' + esc(LIVE.time) : ''));
+  return K('Today so far (' + (LIVE.time ? esc(LIVE.time) : fd(LIVE.date)) + ')', '৳ ' + n0(v.ci + v.co), 'CI ৳ ' + n0(v.ci) + ' · CO ৳ ' + n0(v.co) + '<br>B2B today: ' + (v.li + v.re > 0 ? '<b>Yes</b> (in ৳ ' + n0(v.li) + ' · out ৳ ' + n0(v.re) + ')' : '<b style="color:var(--bad)">No</b>') + ' · check-in ' + (v.ck ? 'Y' : 'N')); }
 function profile(w) {
   const a = Object.values(AG).flat().find(x => x.w === w); if (!a) return; cur = a;
   $('pTitle').textContent = a.s;
@@ -650,8 +661,10 @@ function profile(w) {
   $('pBody').innerHTML = '<p class="small">' + esc(a.w) + ' · ' + (catChip(a) || esc(a.c)) + ' · ' + esc(a.th) + '<br>' + esc(a.ad) + '</p>' +
     '<div class="acts">' + (a.loc ? '<a class="btn pri" target="_blank" rel="noopener" href="' + dirUrl(a.loc) + '">📍 Path</a>' : '<span class="btn" aria-disabled="true">📍 none</span>') +
     '<a class="btn" href="tel:+' + intl(a.w) + '">📞 Call</a><a class="btn" target="_blank" rel="noopener" href="https://wa.me/' + intl(a.w) + '">💬 WhatsApp</a></div>' +
+    updTill() +
     (VIEWONLY() ? '' : '<button class="btn pri" style="width:100%" id="newNote">📝 Write visit note</button>') +
-    '<h3 class="sec">Transaction</h3><div class="grid">' + K('MTD (' + fd(META.date) + ')', '৳ ' + bdt(a.m), 'MTD target ৳ ' + bdt(a.mt)) + K('LMTD (' + fd(prevSame(META.date)) + ')', a.l == null ? '–' : '৳ ' + bdt(a.l), 'same day last month') + K('Growth vs LMTD', a.g == null ? '–' : gTxt(a.g), a.l != null ? (a.m - a.l >= 0 ? '+' : '−') + '৳ ' + bdt(Math.abs(a.m - a.l)) : '') + K('MTD%', pill(a.p), band(a.p) + (a.y != null ? ' · yesterday ' + pct(a.y) : '')) +
+    '<h3 class="sec">Transaction</h3><div class="grid">' + K('MTD (' + fd(META.date) + ')', '৳ ' + bdt(a.m), 'MTD target ৳ ' + bdt(a.mt)) + K('LMTD (' + fd(prevSame(META.date)) + ')', a.l == null ? '–' : '৳ ' + bdt(a.l), 'same day last month') +
+    ciCoTile(a) + todayTile(a) + K('Growth vs LMTD', a.g == null ? '–' : gTxt(a.g), a.l != null ? (a.m - a.l >= 0 ? '+' : '−') + '৳ ' + bdt(Math.abs(a.m - a.l)) : '') + K('MTD%', pill(a.p), band(a.p) + (a.y != null ? ' · yesterday ' + pct(a.y) : '')) +
     K('Last-day trx', '৳ ' + bdt((a.ci || 0) + (a.co || 0)), 'CI ৳ ' + bdt(a.ci) + ' (' + n0(a.cic) + ') · CO ৳ ' + bdt(a.co) + ' (' + n0(a.coc) + ')') +
     K("Today's Target", '৳ ' + n0(a.tt), META.liveDate ? 'today so far ৳ ' + n0(a.td) : '') + K('Needed today', '90%: ৳ ' + n0(a.n90), '100%: ৳ ' + n0(a.n100)) + K('100%+ streak', (a.st || 0) + ' days', a.ss ? fd(a.ss) + ' onward' : '') + K('Monthly target', '৳ ' + bdt(a.t), '') + lbTile(a) + '</div>' +
     '<h3 class="sec">PayBill · Electricity bill · Registration · Savings · A2M</h3><div class="grid">' + K('PayBill (MTD)', n0(a.pb), 'last day ' + n0(a.pbl) + ' · LMTD ' + n0(a.pbL)) + K('⚡ Electricity bill (MTD)', n0(a.el), bl) +
