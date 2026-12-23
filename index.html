@@ -315,9 +315,17 @@ $('logout').onclick = async () => { try { await api({ action: 'logout', token: M
 
 /* ---------- data ---------- */
 function setData(d) { META = d.meta; setLive(d.live); AG = {}; (d.agents || []).forEach(a => { (AG[a.ra] = AG[a.ra] || []).push(a); }); }
+/* the phone pulls fresh data whenever the app comes back to the screen (and every 5 minutes while it is open),
+   so a Send from the dashboard shows up without pressing Refresh */
+let LAST_LOAD = 0, LOADING = false;
+const busy = () => document.activeElement && document.activeElement.matches('input,textarea,select') || !$('login').hidden;
+async function autoLoad(minAge) { if (LOADING || !ME || document.hidden || busy() || Date.now() - LAST_LOAD < minAge) return; LOADING = true; try { await loadData(); } finally { LOADING = false; } }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) autoLoad(30000); });
+window.addEventListener('pageshow', e => { if (e.persisted) autoLoad(30000); });
+setInterval(() => autoLoad(5 * 60000), 60000);
 async function loadData() {
   $('sub').textContent = 'Loading data…';
-  try { const d = await api({ action: 'data', token: ME.token }); setData(d); LS.set('data', { meta: d.meta, agents: d.agents, live: d.live || null }); await loadMyNotes(); await loadWfb(); }
+  try { const d = await api({ action: 'data', token: ME.token }); setData(d); LAST_LOAD = Date.now(); LS.set('data', { meta: d.meta, agents: d.agents, live: d.live || null }); await loadMyNotes(); await loadWfb(); }
   catch (e) { const c = LS.get('data'); if (c && e.message !== 'LOGIN') { setData(c); toast('Offline — showing saved data', 5000); } else if (e.message !== 'LOGIN') toast('✖ ' + e.message, 6000); }
   sub(); fillDso(); render(); flushQueue();
 }
