@@ -187,7 +187,9 @@ async function api(body) {
   const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), redirect: 'follow' });
   const j = await r.json(); if (!j.ok) { if (j.error === 'LOGIN') { ME = null; LS.set('me', null); showLogin('আবার লগইন করুন'); } throw new Error(j.error || 'Error'); } return j;
 }
-const ERR = e => toast('✖ ' + (/Unknown (action|flex)|wallAvatar_/.test(e.message) ? 'Google Sheet-এর স্ক্রিপ্ট পুরনো — অ্যাডমিনকে Code.gs 2.1 Deploy করতে হবে' : /fetch|network|Load failed/i.test(e.message) ? 'ইন্টারনেট নেই — আবার চেষ্টা করুন' : e.message), 6000);
+const ERR = e => { if (/Unknown (action|flex)|wallAvatar_|wallFeed_/.test(e.message)) { const u = String(LS.get('api') || ''), tail = u.replace(/\/exec.*$/, '').slice(-6);
+    api({ action: 'ping' }).then(p => toast('✖ এই লিংকের স্ক্রিপ্টে পুরনো version (' + p.version + ') চলছে (…' + tail + ')। অ্যাডমিনকে Apps Script → Manage deployments-এ এই deployment-এ "New version" দিতে হবে, তারপর আবার খুলুন।', 12000)).catch(() => toast('✖ Google Sheet-এর স্ক্রিপ্ট পুরনো — অ্যাডমিনকে সর্বশেষ Code.gs Deploy করতে হবে', 8000)); return; }
+  toast('✖ ' + (/fetch|network|Load failed/i.test(e.message) ? 'ইন্টারনেট নেই — আবার চেষ্টা করুন' : e.message), 6000); };
 function showLogin(m) { $('app').hidden = true; $('login').hidden = false; $('lm').textContent = m || (LS.get('api') ? '' : 'আগে WhatsApp-এ পাওয়া DHAMAKA লিংকটা খুলুন।'); }
 $('lb').onclick = async () => { try { $('lb').disabled = true; const r = await api({ action: 'login', user: $('lu').value.trim(), password: $('lp').value }); ME = { token: r.token, user: r.user, role: r.role, dss: r.dss, exp: r.exp }; LS.set('me', ME); $('lp').value = ''; start(); } catch (e) { $('lm').textContent = '✖ ' + e.message; } $('lb').disabled = false; };
 async function load(quiet) { try { F = await api({ action: 'wallFeed', token: ME.token }); draw(); } catch (e) { if (!quiet) ERR(e); } }
