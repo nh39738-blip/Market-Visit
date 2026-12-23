@@ -377,8 +377,8 @@ function kpiCard() {
   const ra = $('dso').value, sv = dssSel(), house = ALLV() && !ra && !sv, ds = META.dsos.filter(d => ra ? d.ra === ra : sv ? d.dss === sv : true), sm = k => ds.reduce((s, d) => s + ((d.k || {})[k] || 0), 0);
   if (!house && !ds.some(d => d.k)) return '';
   const K = n => (META.kpis || []).find(k => k.n === n) || {}, hl = META.hl || {};
-  const R = house ? [['Transaction', K('Transaction').t, K('Transaction').mt, K('Transaction').a, hl.tOk ? hl.t : null, 1], ['PayBill', K('PayBill').t, K('PayBill').mt, K('PayBill').a, hl.p, 0], ['Registration', K('Registration').t, K('Registration').mt, K('Registration').a, null, 0], ['Savings (count)', K('Savings Count').t, K('Savings Count').mt, K('Savings Count').a, null, 0], ['A2M / D2C', K('A2M-D2C').t, K('A2M-D2C').mt, K('A2M-D2C').a, null, 1]]
-    : [['Transaction', sm('tT'), sm('tM'), sm('tA'), ds.every(d => d.k && d.k.tL != null) ? sm('tL') : null, 1], ['PayBill', sm('pT'), sm('pM'), sm('pA'), sm('pL'), 0], ['Registration', sm('rT'), META.days ? sm('rT') / META.days * META.passed : 0, sm('rA'), null, 0], ['Savings (count)', sm('scT'), META.days ? sm('scT') / META.days * META.passed : 0, sm('scA'), null, 0]];
+  const R = house ? [['Transaction', K('Transaction').t, K('Transaction').mt, K('Transaction').a, hl.tOk ? hl.t : null, 1], ['PayBill', K('PayBill').t, K('PayBill').mt, K('PayBill').a, hl.p, 0], ['Registration', K('Registration').t, K('Registration').mt, K('Registration').a, null, 0], ['Savings count', K('Savings Count').t, K('Savings Count').mt, K('Savings Count').a, null, 0], ['Savings volume', K('Savings Volume').t, K('Savings Volume').mt, K('Savings Volume').a, null, 1], ['A2M / D2C', K('A2M-D2C').t, K('A2M-D2C').mt, K('A2M-D2C').a, null, 1]]
+    : [['Transaction', sm('tT'), sm('tM'), sm('tA'), ds.every(d => d.k && d.k.tL != null) ? sm('tL') : null, 1], ['PayBill', sm('pT'), sm('pM'), sm('pA'), sm('pL'), 0], ['Registration', sm('rT'), META.days ? sm('rT') / META.days * META.passed : 0, sm('rA'), null, 0], ['Savings count', sm('scT'), META.days ? sm('scT') / META.days * META.passed : 0, sm('scA'), null, 0], ['Savings volume', sm('sT'), META.days ? sm('sT') / META.days * META.passed : 0, sm('sA'), null, 1]];
   const v = (x, money) => x == null ? '–' : money ? '৳' + bdt(x) : n0(x);
   const rows = R.map(r => { const p = r[2] ? r[3] / r[2] : null, g = r[4] ? (r[3] - r[4]) / r[4] : null;
     return '<tr><td><b>' + r[0] + '</b><small>target ' + v(r[1], r[5]) + '</small></td><td>' + v(r[3], r[5]) + '<small>of ' + v(r[2], r[5]) + '</small></td><td>' + (p == null ? '–' : '<span class="pill p-' + (p >= 1 ? 'good' : p >= .9 ? 'warn' : 'bad') + '">' + (p < 1 ? (Math.floor(p * 1000) / 10).toFixed(1) : Math.round(p * 100)) + '%</span>') + '</td><td>' + (r[4] == null ? '<small>–</small>' : '<span class="' + (g >= 0 ? 'up' : 'dn') + '">' + (g >= 0 ? '▲' : '▼') + Math.abs(Math.round(g * 1000) / 10).toFixed(1) + '%</span><small>LM ' + v(r[4], r[5]) + '</small>') + '</td></tr>'; }).join('');
@@ -850,19 +850,29 @@ function renderNeed() {
 
 /* ---------- live data of today (Live Agent Service): admin uploads the file from the phone, everyone sees it in Daily Watch → Today ---------- */
 let LIVE = null, WMODE = 'y', LK = 'l2';
-function setLive(L) { LIVE = null; if (!L || !L.rows) return; const m = {}; L.rows.forEach(r => { m[r[0]] = { ci: r[1], co: r[2], li: r[3], re: r[4], ck: r[5] }; }); LIVE = { date: L.date, at: L.at, time: L.time || '', n: L.n, m }; }
+let LUI = null;
+const KC = { b: 'ok', '2': 'l2', '3': 'l3', '0': 'l0' };
+function setLive(L) { LIVE = null; if (!L || !L.rows) return; const m = {}; L.rows.forEach(r => { m[r[0]] = { ci: r[1], co: r[2], li: r[3], re: r[4], ck: r[5] }; });
+  let ups = (L.ups || []).map(u => { const k = {}; Object.keys(u.k || {}).forEach(w => { k[w] = KC[u.k[w]] || ''; }); return { time: u.time, at: u.at, k }; });
+  if (!ups.length || ups[ups.length - 1].time !== (L.time || '')) { const k = {}; Object.keys(m).forEach(w => { k[w] = lvKind(m[w]); }); ups = ups.filter(u => u.time !== (L.time || '')).concat([{ time: L.time || '', at: L.at, k }]); }
+  LIVE = { date: L.date, at: L.at, time: L.time || '', n: L.n, m, ups }; LUI = null; }
 const LL = [{ k: 'l2', c: 'w2', t: 'B2B today, no transaction yet', sh: 'B2B, no trx (live)' }, { k: 'l3', c: 'w3', t: 'Transaction today, no B2B yet', sh: 'Trx, no B2B (live)' }, { k: 'l0', c: 'w1', t: 'Nothing today (no B2B, no trx)', sh: 'Nothing today (live)' }];
 const lvOf = a => LIVE && LIVE.m[a.w];
 const lvKind = v => { if (!v) return ''; const t = v.ci + v.co > 0, b = v.li + v.re > 0; return b && !t ? 'l2' : t && !b ? 'l3' : !t && !b ? 'l0' : 'ok'; };
 const lvAt = () => LIVE ? fd(LIVE.date) + (LIVE.time ? ' · file of ' + LIVE.time : '') + ' · sent ' + new Date(LIVE.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '';
 function renderLive(A, h0) {
-  const L = $('list'), adm = ALLV(), inF = A.filter(lvOf), miss = A.length - inF.length;
-  let h = h0 + '<div class="lvb">🟢 Live data of ' + esc(lvAt()) + (LIVE.date !== today() ? ' <b style="color:var(--bad)">· not today</b>' : '') + '</div><div class="sm"><h2>Today so far <small>' + inF.length + ' agents in the live file' + (miss ? ' · ' + miss + ' not in it' : '') + '</small></h2><div class="wt">' +
-    LL.map(x => '<button class="wtile ' + x.c + (LK === x.k ? ' on' : '') + '" data-lk="' + x.k + '"><span>' + x.t + '</span><strong>' + inF.filter(a => lvKind(lvOf(a)) === x.k).length + '</strong></button>').join('') +
-    '<button class="wtile w4" style="cursor:default"><span>Both B2B and transaction</span><strong>' + inF.filter(a => lvKind(lvOf(a)) === 'ok').length + '</strong></button></div></div>';
-  const x = LL.find(q => q.k === LK), R = inF.filter(a => lvKind(lvOf(a)) === LK).sort((p, q) => { const a = lvOf(p), b = lvOf(q); return (b.ci + b.co + b.li + b.re) - (a.ci + a.co + a.li + a.re) || (q.m || 0) - (p.m || 0); }); SHARE_A = R;
-  h += '<div class="lh"><span>' + esc(x.t) + ' · ' + R.length + '</span></div>' + (R.length ? '<div class="shr"><button class="btn wa" data-share="png">🖼 Send as picture</button>' + (adm ? '<button class="btn" data-share="xlsx">📊 Excel</button>' : '') + '</div>' : '') +
-    (R.length ? R.map((a, i) => { const v = lvOf(a); return '<div class="ag"><span class="small">' + (i + 1) + '</span><button class="open" data-open="' + esc(a.w) + '"><b>' + esc(a.s) + catChip(a) + '</b><small>' + esc(a.w) + ' · DSO ' + esc(dsoOf(a.ra)) + (a.dss ? ' · ' + esc(a.dss) : '') + ' · DSO check-in ' + (v.ck ? 'Y' : '<b style="display:inline;font-size:12px;color:var(--bad)">N</b>') + '</small>' +
+  const L = $('list'), adm = ALLV(), U = LIVE.ups, n = U.length, ui = LUI == null || LUI >= n ? n - 1 : LUI, cu = U[ui], pu = ui > 0 ? U[ui - 1] : null, last = ui === n - 1;
+  const inF = A.filter(a => cu.k[a.w]), miss = A.length - inF.length, kOf = (u, a) => u.k[a.w] || '', cnt = (u, k) => inF.filter(a => kOf(u, a) === k).length;
+  const dl = (v, p, good) => { if (p == null) return ''; const d = v - p; return d ? ' <em style="font-style:normal;font-size:13px;color:' + ((d > 0) === !!good ? 'var(--ok,#0b6b2e)' : 'var(--bad)') + '">' + (d > 0 ? '▲' : '▼') + Math.abs(d) + '</em>' : ' <em style="font-style:normal;font-size:13px;opacity:.6">0</em>'; };
+  let h = h0 + '<div class="lvb">🟢 Live data of ' + esc(lvAt()) + (LIVE.date !== today() ? ' <b style="color:var(--bad)">· not today</b>' : '') + '</div>';
+  if (n > 1) h += '<div class="seg pd" style="flex-wrap:wrap">' + U.map((u, j) => '<button data-lui="' + j + '" class="' + (j === ui ? 'on' : '') + '">🕒 ' + esc(u.time || fd(LIVE.date)) + (j === n - 1 ? ' · latest' : '') + '</button>').join('') + '</div>';
+  h += '<div class="sm"><h2>Today so far' + (n > 1 ? ' at ' + esc(cu.time) : '') + ' <small>' + inF.length + ' agents in the live file' + (miss ? ' · ' + miss + ' not in it' : '') + (pu ? ' · ▲▼ vs ' + esc(pu.time) : '') + '</small></h2><div class="wt">' +
+    LL.map(x => '<button class="wtile ' + x.c + (LK === x.k ? ' on' : '') + '" data-lk="' + x.k + '"><span>' + x.t + '</span><strong>' + cnt(cu, x.k) + dl(cnt(cu, x.k), pu ? cnt(pu, x.k) : null, 0) + '</strong></button>').join('') +
+    '<button class="wtile w4' + (LK === 'ok' ? ' on' : '') + '" data-lk="ok"><span>Both B2B and transaction</span><strong>' + cnt(cu, 'ok') + dl(cnt(cu, 'ok'), pu ? cnt(pu, 'ok') : null, 1) + '</strong></button></div></div>';
+  const x = LK === 'ok' ? { t: 'Both B2B and transaction today' } : LL.find(q => q.k === LK), R = inF.filter(a => kOf(cu, a) === LK).sort((p, q) => { const a = lvOf(p) || { ci: 0, co: 0, li: 0, re: 0 }, b = lvOf(q) || { ci: 0, co: 0, li: 0, re: 0 }; return (b.ci + b.co + b.li + b.re) - (a.ci + a.co + a.li + a.re) || (q.m || 0) - (p.m || 0); }); SHARE_A = R;
+  const isNew = a => pu && kOf(pu, a) !== LK;
+  h += '<div class="lh"><span>' + esc(x.t) + ' · ' + R.length + (pu ? ' · ' + R.filter(isNew).length + ' new since ' + esc(pu.time) : '') + '</span></div>' + (!last ? '<div class="small" style="margin:0 0 6px">Amounts below are from the latest update (' + esc(U[n - 1].time) + ').</div>' : '') + (R.length ? '<div class="shr"><button class="btn wa" data-share="png">🖼 Send as picture</button>' + (adm ? '<button class="btn" data-share="xlsx">📊 Excel</button>' : '') + '</div>' : '') +
+    (R.length ? R.map((a, i) => { const v = lvOf(a) || { ci: 0, co: 0, li: 0, re: 0, ck: 0 }; return '<div class="ag"><span class="small">' + (i + 1) + '</span><button class="open" data-open="' + esc(a.w) + '"><b>' + esc(a.s) + catChip(a) + (isNew(a) ? ' <span style="font-size:10px;background:var(--pink,#e2136e);color:#fff;border-radius:999px;padding:1px 7px;font-weight:700;vertical-align:2px">new</span>' : '') + '</b><small>' + esc(a.w) + ' · DSO ' + esc(dsoOf(a.ra)) + (a.dss ? ' · ' + esc(a.dss) : '') + ' · DSO check-in ' + (v.ck ? 'Y' : '<b style="display:inline;font-size:12px;color:var(--bad)">N</b>') + '</small>' +
       '<span class="lvk"><span><i>Cash In</i>৳ ' + bdt(v.ci) + '</span><span><i>Cash Out</i>৳ ' + bdt(v.co) + '</span><span><i>B2B in</i>৳ ' + bdt(v.li) + '</span><span><i>B2B out</i>৳ ' + bdt(v.re) + '</span></span></button></div>'; }).join('') : '<div class="empty">No agents in this list.</div>');
   L.innerHTML = h;
 }
@@ -983,7 +993,7 @@ function renderWfb() {
 }
 /* picture + Excel columns for the new lists */
 const isLv = () => mode === 'watch' && LIVE && WMODE === 't';
-const wName = () => isLv() ? 'Live ' + LIVE.date + ' · ' + LL.find(q => q.k === LK).sh : mode === 'mv' ? 'Band movement · ' + BN[MVS.f] + ' to ' + BN[MVS.t] : mode === 'need' ? needTitle() : mode === 'watch' ? 'Daily Watch · ' + wlOf(WK).sh : 'Watch Feedback · ' + wlOf(WK).sh;
+const wName = () => isLv() ? 'Live ' + LIVE.date + (LIVE.ups && LUI != null && LUI < LIVE.ups.length - 1 ? ' ' + LIVE.ups[LUI].time : '') + ' · ' + (LL.find(q => q.k === LK) || { sh: 'Both B2B and trx (live)' }).sh : mode === 'mv' ? 'Band movement · ' + BN[MVS.f] + ' to ' + BN[MVS.t] : mode === 'need' ? needTitle() : mode === 'watch' ? 'Daily Watch · ' + wlOf(WK).sh : 'Watch Feedback · ' + wlOf(WK).sh;
 const SNAPX = {
   live: { C: [['SL', 50, 'r'], ['DSO', 215, 'l'], ['Agent Wallet', 150, 'l'], ['Agent Name', 250, 'l'], ['Cash In', 120, 'r'], ['Cash Out', 120, 'r'], ['B2B in', 120, 'r'], ['B2B out', 120, 'r'], ['Check-in', 90, 'l']],
     v: (a, sl) => { const v = lvOf(a) || {}; return [sl, dsoOf(a.ra), a.w, a.s, bdt(v.ci), bdt(v.co), bdt(v.li), bdt(v.re), v.ck ? 'Y' : 'N']; }, foot: () => 'Live data of ' + lvAt() + ' · B2B in = lifting (agent got e-money) · B2B out = refund' },
@@ -1046,6 +1056,7 @@ document.addEventListener('click', e => {
   const wf = e.target.closest('[data-wfb]'); if (wf) { openWform(wf.dataset.wfb); return; }
   const wmb = e.target.closest('[data-wmode]'); if (wmb) { WMODE = wmb.dataset.wmode; render(); return; }
   const lkb = e.target.closest('[data-lk]'); if (lkb) { LK = lkb.dataset.lk; render(); return; }
+  const lub = e.target.closest('[data-lui]'); if (lub) { LUI = +lub.dataset.lui; render(); return; }
   const wst = e.target.closest('[data-wst]'); if (wst) { WST = wst.dataset.wst; render(); return; }
   const wfd = e.target.closest('[data-wfd]'); if (wfd) { WF.d = +wfd.dataset.wfd; render(); return; }
   const ts = e.target.closest('[data-tsort]'); if (ts) { LS.set('tsort', ts.dataset.tsort); render(); return; }
