@@ -414,15 +414,15 @@ function renderSum() {
   const dr = A.filter(BL.drop[1]).length;
   const old = on('stale') && META.date ? dDiff(today(), META.date) : 0;
   const vc = ME.role === 'dss' ? vsCard() : '';
-  S.innerHTML = kpiCard() + strikeCard() + soCard() + nbCard() + (old > 1 ? '<div class="stale">⚠ Data is from ' + fd(META.date) + ' — ' + old + ' days old. Send today\'s data from the laptop (☁ Send to phone app).</div>' : '') + '<div class="sm"><h2>' + (d ? esc(d.dso) : dssSel() ? esc(dssSel()) : ALLV() ? 'All DSOs' : 'All my DSOs') + ' <small>' + A.length + ' agents · MTD% on ' + fd(META.date) + '</small></h2><div class="tiles">' + t('b100', 't-good', 1, 9e9) + t('b90', 't-blue', .9, 1) + t('b80', 't-warn', .8, .9) + '</div>' +
+  S.innerHTML = kpiCard() + strikeCard() + (old > 1 ? '<div class="stale">⚠ Data is from ' + fd(META.date) + ' — ' + old + ' days old. Send today\'s data from the laptop (☁ Send to phone app).</div>' : '') + '<div class="sm"><h2>' + (d ? esc(d.dso) : dssSel() ? esc(dssSel()) : ALLV() ? 'All DSOs' : 'All my DSOs') + ' <small>' + A.length + ' agents · MTD% on ' + fd(META.date) + '</small></h2><div class="tiles">' + t('b100', 't-good', 1, 9e9) + t('b90', 't-blue', .9, 1) + t('b80', 't-warn', .8, .9) + '</div>' +
     (hasY ? '<button class="fall' + (mode === 'drop' ? ' on' : '') + '" data-band="drop"><span>▼ Fell below 100% since yesterday</span><span>' + dr + ' ›</span></button>' : '') + '</div>' + vc;
 }
 /* ---------- share a band list as picture(s) / Excel through the phone's share sheet ---------- */
 let SHARE_A = [];
 const dsoOf = r => { const x = META.dsos.find(d => d.ra === r); return x ? x.dso : ''; };
 function b64Blob(dataUrl, type) { const b = atob(dataUrl.split(',')[1]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Blob([u], { type }); }
-const shTitle = () => mode === 'sol' || mode === 'nbl' ? snTitle() : SNAPX[mode] || isLv() ? wName() : mode === 'gr' ? grTitle() : mode === 'vis' ? vsTitle() : mode === 'cico' ? ccListTitle() + ' (Cash In / Cash Out)' : BL[mode][0];
-function fileName(ext, part) { const sc = (mode === 'need' || mode === 'mv' ? 'list' : mode === 'vis' && VS.sup ? VS.sup : $('dso').value ? dsoOf($('dso').value) : dssSel() ? dssSel() : ME.role === 'dss' ? ME.dss : 'All DSOs').replace(/[^A-Za-z0-9]+/g, '_'); return (mode === 'sol' || mode === 'nbl' ? snTitle().split(' · ')[0] : SNAPX[mode] || isLv() ? wName() : mode === 'gr' ? grTitle() : mode === 'vis' ? VSK[VS.k][0] : mode === 'cico' ? 'CICO_' + ccListTitle() : BL[mode][0]).replace(/[^A-Za-z0-9]+/g, '_').replace(/_+$/, '') + '_' + sc + '_' + META.date + (part ? '_' + part : '') + '.' + ext; }
+const shTitle = () => SNAPX[mode] || isLv() ? wName() : mode === 'gr' ? grTitle() : mode === 'vis' ? vsTitle() : mode === 'cico' ? ccListTitle() + ' (Cash In / Cash Out)' : BL[mode][0];
+function fileName(ext, part) { const sc = (mode === 'need' || mode === 'mv' ? 'list' : mode === 'vis' && VS.sup ? VS.sup : $('dso').value ? dsoOf($('dso').value) : dssSel() ? dssSel() : ME.role === 'dss' ? ME.dss : 'All DSOs').replace(/[^A-Za-z0-9]+/g, '_'); return (SNAPX[mode] || isLv() ? wName() : mode === 'gr' ? grTitle() : mode === 'vis' ? VSK[VS.k][0] : mode === 'cico' ? 'CICO_' + ccListTitle() : BL[mode][0]).replace(/[^A-Za-z0-9]+/g, '_').replace(/_+$/, '') + '_' + sc + '_' + META.date + (part ? '_' + part : '') + '.' + ext; }
 async function shareFiles(files, title) {
   try { if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, title }); return; } }
   catch (e) { if (e && e.name === 'AbortError') return; }
@@ -607,7 +607,6 @@ async function render() {
   if (mode === 'cico') return ALLV() ? renderCicoP() : (mode = 'home', render());
   if (mode === 'vis') return renderVis();
   if (mode === 'need') return renderNeed();
-  if (mode === 'sol' || mode === 'nbl') return renderSn();
   if (mode === 'mv') return renderMv();
   if (mode === 'watch') return META ? renderWatch() : (L.innerHTML = '');
   if (mode === 'wfb') return ALLV() && META ? renderWfb() : (mode = 'home', render());
@@ -665,7 +664,7 @@ function profile(w) {
     updTill() +
     (VIEWONLY() ? '' : '<button class="btn pri" style="width:100%" id="newNote">📝 Write visit note</button>') +
     '<h3 class="sec">Transaction</h3><div class="grid">' + K('MTD (' + fd(META.date) + ')', '৳ ' + bdt(a.m), 'MTD target ৳ ' + bdt(a.mt)) + K('LMTD (' + fd(prevSame(META.date)) + ')', a.l == null ? '–' : '৳ ' + bdt(a.l), 'same day last month') +
-    ciCoTile(a) + todayTile(a) + stockTile(a) + b2bTile(a) + K('Growth vs LMTD', a.g == null ? '–' : gTxt(a.g), a.l != null ? (a.m - a.l >= 0 ? '+' : '−') + '৳ ' + bdt(Math.abs(a.m - a.l)) : '') + K('MTD%', pill(a.p), band(a.p) + (a.y != null ? ' · yesterday ' + pct(a.y) : '')) +
+    ciCoTile(a) + todayTile(a) + K('Growth vs LMTD', a.g == null ? '–' : gTxt(a.g), a.l != null ? (a.m - a.l >= 0 ? '+' : '−') + '৳ ' + bdt(Math.abs(a.m - a.l)) : '') + K('MTD%', pill(a.p), band(a.p) + (a.y != null ? ' · yesterday ' + pct(a.y) : '')) +
     K('Last-day trx', '৳ ' + bdt((a.ci || 0) + (a.co || 0)), 'CI ৳ ' + bdt(a.ci) + ' (' + n0(a.cic) + ') · CO ৳ ' + bdt(a.co) + ' (' + n0(a.coc) + ')') +
     K("Today's Target", '৳ ' + n0(a.tt), META.liveDate ? 'today so far ৳ ' + n0(a.td) : '') + K('Needed today', '90%: ৳ ' + n0(a.n90), '100%: ৳ ' + n0(a.n100)) + K('100%+ streak', (a.st || 0) + ' days', a.ss ? fd(a.ss) + ' onward' : '') + K('Monthly target', '৳ ' + bdt(a.t), '') + lbTile(a) + '</div>' +
     '<h3 class="sec">PayBill · Electricity bill · Registration · Savings · A2M</h3><div class="grid">' + K('PayBill (MTD)', n0(a.pb), 'last day ' + n0(a.pbl) + ' · LMTD ' + n0(a.pbL)) + K('⚡ Electricity bill (MTD)', n0(a.el), bl) +
@@ -862,41 +861,6 @@ function needRows() {
   return { R, n };
 }
 const needTitle = () => { const s = NEED.scope; return 'Strike rate need ' + needN(skOf(META.dsos.filter(d => s === 'house' ? true : s.indexOf('dss:') === 0 ? d.dss === s.slice(4) : d.ra === s.slice(4)))) + ' · ' + (s === 'house' ? 'House' : s.indexOf('dss:') === 0 ? s.slice(4) : 'DSO ' + dsoOf(s.slice(4))); };
-/* ---------- Stockout and Net B2B (from the laptop dashboard; inside each agent: so = [hours on the latest day, month share, last 7 days, CI/CO, chronic], nb = [net B2B week, target week, L/R, B2B on the data day, daily minimum, probable fake, no B2B this week, today live]) ---------- */
-let SNK = 'ch';
-const SNL = {
-  ch: ['Stockout: 6h+ on each of the last 7 days', a => a.so && a.so[4]], h6: ['Stockout 6h+ on the latest day', a => a.so && a.so[0] >= 6],
-  below: ['Below the daily minimum B2B', a => a.nb && a.nb[3] != null && a.nb[3] < a.nb[4]], fake: ['🚩 Probable fake B2B', a => a.nb && a.nb[5]], zero: ['No B2B this week', a => a.nb && a.nb[6]],
-  gap: ['Biggest Net B2B gap this week', a => a.nb && a.nb[1] > 0 && a.nb[0] < a.nb[1]] };
-const snTitle = () => (SNL[SNK] || SNL.ch)[0] + ($('dso').value ? ' · ' + dsoOf($('dso').value) : dssSel() ? ' · ' + dssSel() : '');
-const SN = () => META && META.sn || {};
-const soAct = t => t === 'CI' ? 'needs Lifting (e-money)' : t === 'CO' ? 'needs Refund (cash)' : '';
-const hb7 = d => '<span style="display:inline-flex;gap:2px;vertical-align:middle">' + (d || []).map(h => '<i style="display:inline-block;width:9px;height:13px;border-radius:2px;background:' + (h == null ? '#e5e7eb' : h >= 12 ? '#b91c1c' : h >= 6 ? '#f87171' : h > 0 ? '#fcd34d' : '#bbf7d0') + '"></i>').join('') + '</span>';
-function soCard() { const so = SN().so; if (!so) return ''; const A = baseAg().filter(a => a.so), h6 = A.filter(SNL.h6[1]).length, ch = A.filter(SNL.ch[1]).length, m = A.length ? A.reduce((s, a) => s + (a.so[1] || 0), 0) / A.length : 0;
-  return '<div class="sm"><h2>📦 Stockout <small>' + fd(so.last) + ' · hours out of stock</small></h2><div class="grid">' + K('6h+ out of stock', String(h6), 'of ' + A.length + ' agents on ' + fd(so.last)) + K('Month average', (m * 100).toFixed(1) + '%', 'of shop hours') + '</div>' +
-    '<button class="fall" data-sn="sol|ch"><span>⚠ 6h+ on each of the last 7 days</span><span>' + ch + ' ›</span></button><button class="fall" data-sn="sol|h6"><span>6h+ on ' + fd(so.last) + '</span><span>' + h6 + ' ›</span></button></div>'; }
-function nbCard() { const nb = SN().nb; if (!nb) return ''; const A = baseAg().filter(a => a.nb), net = A.reduce((s, a) => s + a.nb[0], 0), t = A.reduce((s, a) => s + a.nb[1], 0), ach = t ? net / t : null;
-  const c = k => A.filter(SNL[k][1]).length;
-  return '<div class="sm"><h2>🔁 Net B2B <small>week ' + fd(nb.from) + '–' + fd(nb.to) + ' · ' + nb.n + ' day' + (nb.n === 1 ? '' : 's') + '</small></h2><div class="grid">' + K('Achievement', ach == null ? '–' : '<span style="color:' + (ach >= 1 ? 'var(--ok,#0b6b2e)' : 'var(--bad)') + '">' + (ach * 100).toFixed(1) + '%</span>', '৳ ' + bdt(net) + ' of ৳ ' + bdt(t)) + K('🚩 Probable fake B2B', String(c('fake')), 'MTD B2B ≥ MTD transaction') + '</div>' +
-    (nb.hasD ? '<button class="fall" data-sn="nbl|below"><span>Below the daily minimum B2B (' + fd(nb.d) + ')</span><span>' + c('below') + ' ›</span></button>' : '') + '<button class="fall" data-sn="nbl|fake"><span>🚩 Probable fake B2B</span><span>' + c('fake') + ' ›</span></button><button class="fall" data-sn="nbl|zero"><span>No B2B this week</span><span>' + c('zero') + ' ›</span></button><button class="fall" data-sn="nbl|gap"><span>Biggest Net B2B gap</span><span>' + c('gap') + ' ›</span></button></div>'; }
-function renderSn() {
-  const L = $('list'), def = SNL[SNK] || SNL.ch, adm = ALLV(); $('note').hidden = true; $('route').hidden = true;
-  let A = baseAg().filter(def[1]);
-  if (SNK === 'gap') A.sort((a, b) => (b.nb[1] - b.nb[0]) - (a.nb[1] - a.nb[0])); else if (SNK === 'below') A.sort((a, b) => (b.nb[4] - b.nb[3]) - (a.nb[4] - a.nb[3])); else A.sort((a, b) => (b.m || 0) - (a.m || 0));
-  SHARE_A = A;
-  const line = a => { const so = a.so, nb = a.nb, ty = nb ? (nb[2] === 'L' ? 'Lifting' : 'Refund') : '';
-    if (mode === 'sol') return 'out ' + (so[0] == null ? '–' : so[0] + 'h') + ' on ' + fd(SN().so.last) + ' · month ' + (so[1] == null ? '–' : (so[1] * 100).toFixed(0) + '%') + ' · ' + (so[3] || '') + ' ' + soAct(so[3]) + '<br>' + hb7(so[2]);
-    if (SNK === 'below') return ty + ' ' + fd(SN().nb.d) + ' ৳ ' + n0(nb[3]) + ' · minimum ৳ ' + n0(nb[4]) + ' · short ৳ ' + n0(nb[4] - nb[3]);
-    if (SNK === 'fake') return 'MTD B2B ৳ ' + bdt((a.bs || 0) + (a.br || 0)) + ' · MTD trx ৳ ' + bdt(a.m) + ' · ' + ty + ' agent';
-    if (SNK === 'zero') return 'no Lifting and no Refund this week · MTD trx ৳ ' + bdt(a.m);
-    return 'Net B2B ৳ ' + n0(nb[0]) + ' of ৳ ' + n0(nb[1]) + ' · short ৳ ' + n0(nb[1] - nb[0]); };
-  L.innerHTML = '<div class="lh"><span>' + esc(snTitle()) + ' · ' + A.length + '</span><button data-band="close">✕ Close</button></div>' + (mode === 'sol' ? '<p class="small" style="margin:0 0 6px">Biggest agents first · boxes = last 7 days (dark red = all day, red = 6h+, yellow = some hours, green = none) · CI = cash-in agent, CO = cash-out agent</p>' : '') +
-    (A.length ? '<div class="shr"><button class="btn wa" data-share="png">🖼 Send as picture</button>' + (adm ? '<button class="btn" data-share="xlsx">📊 Excel</button>' : '') + '</div>' : '') +
-    (A.length ? A.map((a, i) => '<div class="ag"><span class="small">' + (i + 1) + '</span><button class="open" data-open="' + esc(a.w) + '"><b>' + esc(a.s) + catChip(a) + '</b><small>' + esc(a.w) + ' · DSO ' + esc(dsoOf(a.ra)) + '</small><small>' + line(a) + '</small></button></div>').join('') : '<p class="small">Nobody in this list 👍</p>');
-}
-function stockTile(a) { const so = a.so; if (!so || !SN().so) return ''; return K('📦 Stock (' + fd(SN().so.last) + ')', so[0] == null ? '–' : '<span style="color:' + (so[0] >= 6 ? 'var(--bad)' : 'inherit') + '">' + so[0] + ' of 12 h</span>', 'out of stock · month ' + (so[1] == null ? '–' : (so[1] * 100).toFixed(0) + '%') + '<br>' + hb7(so[2]) + (so[3] ? '<br>' + so[3] + ' agent · ' + soAct(so[3]) : '')); }
-function b2bTile(a) { const nb = a.nb, x = SN().nb; if (!nb || !x) return ''; const ty = nb[2] === 'L' ? 'Lifting' : 'Refund';
-  return K('🔁 Net B2B this week', '৳ ' + n0(nb[0]), (nb[1] ? 'target ৳ ' + n0(nb[1]) + ' (' + Math.round(nb[0] / nb[1] * 100) + '%)' : 'no target') + '<br>' + ty + ' ' + fd(x.d) + ': ' + (nb[3] == null ? '–' : '৳ ' + n0(nb[3]) + (nb[3] < nb[4] ? ' <b style="color:var(--bad)">below ৳ ' + n0(nb[4]) + '</b>' : ' ✔')) + (nb[7] != null ? '<br>today (live): ৳ ' + n0(nb[7]) : '') + (nb[5] ? '<br><b style="color:var(--bad)">🚩 Probable fake B2B</b>' : '')); }
 function renderNeed() {
   const L = $('list'), X = needRows(), A = X.R, adm = ALLV(); $('note').hidden = true; $('route').hidden = true; SHARE_A = A;
   L.innerHTML = '<div class="lh"><span>' + esc(needTitle()) + '</span><button data-band="close">✕ Close</button></div><p class="small" style="margin:0 0 6px">Below 100% MTD, smallest amount to reach 100% first. The first ' + X.n + ' are suggested; 3 more in case some can\'t make it.</p>' +
@@ -1060,15 +1024,6 @@ const SNAPX = {
     v: (a, sl) => [sl, dsoOf(a.ra), a.w, a.s, pct(a.p), bdt(a.m), bdt(a._gap), bdt(a.n100), a._sug ? '✔ Yes' : ''], foot: () => 'To reach 100% = MTD target till today − MTD · Today = needed today to be at 100% tonight' },
   watch: { C: [['SL', 50, 'r'], ['DSO', 215, 'l'], ['Agent Wallet', 150, 'l'], ['Agent Name', 250, 'l'], ['Days in a row', 140, 'r'], ['Last-day Trx', 135, 'r'], ['Last-day B2B', 135, 'r'], ['MTD Trx', 120, 'r'], ['Balance', 120, 'r'], ['Feedback', 260, 'l']],
     v: (a, sl) => { const f = fbFor(a.w, WK); return [sl, dsoOf(a.ra), a.w, a.s, wDays(a, WK), bdt((a.ci || 0) + (a.co || 0)), a.bd ? bdt((a.bd[0] || 0) + (a.bd[1] || 0)) : '0', bdt(a.m), bdt(a.bal), f ? fbPlain(f) : '']; }, foot: () => wlOf(WK).t + ' · days in a row on this list' },
-  sol: { C: [['SL', 50, 'r'], ['DSO', 215, 'l'], ['Agent Wallet', 150, 'l'], ['Agent Name', 250, 'l'], ['Type', 70, 'l'], ['Hours out', 120, 'r'], ['Month', 90, 'r'], ['Last 7 days (hours)', 260, 'l'], ['What to do', 240, 'l']],
-    v: (a, sl) => { const so = a.so || []; return [sl, dsoOf(a.ra), a.w, a.s, so[3] || '', so[0] == null ? '–' : so[0] + ' h', so[1] == null ? '–' : Math.round(so[1] * 100) + '%', (so[2] || []).map(h => h == null ? '-' : h).join(' · '), soAct(so[3])]; },
-    foot: () => 'Stockout report · hours out of stock of 12 shop hours · latest day ' + fd(SN().so.last) + ' · CI = cash-in agent, CO = cash-out agent' },
-  nbl: { get C() { return SNK === 'below' ? [['SL', 50, 'r'], ['DSO', 215, 'l'], ['Agent Wallet', 150, 'l'], ['Agent Name', 250, 'l'], ['Type', 100, 'l'], ['B2B', 130, 'r'], ['Minimum', 130, 'r'], ['Short', 130, 'r']]
-      : SNK === 'fake' ? [['SL', 50, 'r'], ['DSO', 215, 'l'], ['Agent Wallet', 150, 'l'], ['Agent Name', 250, 'l'], ['Type', 100, 'l'], ['MTD B2B', 140, 'r'], ['MTD Trx', 140, 'r']]
-      : [['SL', 50, 'r'], ['DSO', 215, 'l'], ['Agent Wallet', 150, 'l'], ['Agent Name', 250, 'l'], ['Type', 100, 'l'], ['Net B2B (week)', 160, 'r'], ['Target (week)', 160, 'r'], ['MTD Trx', 130, 'r']]; },
-    v: (a, sl) => { const nb = a.nb || [], ty = nb[2] === 'L' ? 'Lifting' : 'Refund';
-      return SNK === 'below' ? [sl, dsoOf(a.ra), a.w, a.s, ty, n0(nb[3]), n0(nb[4]), n0(nb[4] - nb[3])] : SNK === 'fake' ? [sl, dsoOf(a.ra), a.w, a.s, ty, bdt((a.bs || 0) + (a.br || 0)), bdt(a.m)] : [sl, dsoOf(a.ra), a.w, a.s, ty, n0(nb[0]), n0(nb[1]), bdt(a.m)]; },
-    foot: () => SNK === 'below' ? 'Daily minimum B2B by category · ' + fd(SN().nb.d) : SNK === 'fake' ? 'Probable fake B2B: MTD B2B ≥ MTD transaction and not an A2M agent (KPI Tracker rule)' : 'Net B2B = |Lifting − Refund| · week ' + fd(SN().nb.from) + '–' + fd(SN().nb.to) + ' (Saturday to Friday)' },
   wfb: { C: [['Date', 100, 'l'], ['Supervisor', 200, 'l'], ['DSO', 200, 'l'], ['Agent Wallet', 150, 'l'], ['Agent Name', 230, 'l'], ['Days', 70, 'r'], ['Feedback', 580, 'l']],
     v: a => { const f = a._fb; return [fd(f.date), f.by, f.dso, f.wallet, f.shop, f.days, fbPlain(f)]; }, foot: () => wlOf(WK).t + ' · supervisor feedback' } };
 function shareExcelX() {
@@ -1087,9 +1042,9 @@ function shareExcelX() {
 }
 
 /* ---------- pages: tapping a number opens its own page; ← Back (or the phone's back) returns to the same spot ---------- */
-const DRILL = new Set(['gr', 'need', 'b100', 'b90', 'b80', 'drop', 'vis', 'mv', 'sol', 'nbl']);
+const DRILL = new Set(['gr', 'need', 'b100', 'b90', 'b80', 'drop', 'vis', 'mv']);
 let NAV = [];
-function drillTitle() { return mode === 'sol' || mode === 'nbl' ? snTitle() : mode === 'mv' ? mvTitle() : mode === 'gr' ? grTitle() : mode === 'need' ? needTitle() : mode === 'vis' ? vsTitle() : BL[mode] ? BL[mode][0] + (($('dso').value) ? ' · ' + dsoOf($('dso').value) : dssSel() ? ' · ' + dssSel() : '') : ''; }
+function drillTitle() { return mode === 'mv' ? mvTitle() : mode === 'gr' ? grTitle() : mode === 'need' ? needTitle() : mode === 'vis' ? vsTitle() : BL[mode] ? BL[mode][0] + (($('dso').value) ? ' · ' + dsoOf($('dso').value) : dssSel() ? ' · ' + dssSel() : '') : ''; }
 function navPush(t) { NAV.push({ t, mode, y: window.scrollY }); try { history.pushState({ nav: NAV.length }, ''); } catch (e) {} }
 function drill(m) { navPush('page'); mode = m; render(); window.scrollTo(0, 0); }
 function navBack() {
@@ -1117,7 +1072,6 @@ document.addEventListener('click', e => {
   const cp = e.target.closest('[data-ccp]'); if (cp) { const v = cp.dataset.ccp; if (v.indexOf('dss:') === 0) { $('dss').value = v.slice(4); LS.set('dss', v.slice(4)); $('dso').value = ''; fillDso(); } else { $('dso').value = v.slice(4); LS.set('dso', v.slice(4)); } render(); return; }
   const shb = e.target.closest('[data-share]'); if (shb) { if (shb.dataset.share === 'png') sharePictures(); else if (SNAPX[mode] || isLv()) shareExcelX(); else shareExcel(); return; }
   const nb = e.target.closest('[data-need]'); if (nb) { NEED = { scope: nb.dataset.need }; drill('need'); return; }
-  const snb = e.target.closest('[data-sn]'); if (snb) { const [m, k] = snb.dataset.sn.split('|'); SNK = k; drill(m); return; }
   const mvb = e.target.closest('[data-mv]'); if (mvb) { const v = mvb.dataset.mv.split('|'); MVS = { f: +v[0], t: +v[1] }; drill('mv'); return; }
   const wk = e.target.closest('[data-wk]'); if (wk) { WK = wk.dataset.wk; render(); return; }
   const wf = e.target.closest('[data-wfb]'); if (wf) { openWform(wf.dataset.wfb); return; }
