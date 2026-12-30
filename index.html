@@ -185,6 +185,7 @@ select,input[type=search],input[type=number],textarea{width:100%;min-height:46px
 <section class="sheet" id="menu" hidden><div class="top"><button class="btn" data-close="menu">←</button><h2>Account</h2></div><div class="wrap">
   <p id="acct" class="small"></p>
   <div class="acts" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button class="btn pri" id="reload">⟳ Refresh data</button><button class="btn" id="logout">Log out</button></div>
+  <div class="acts" style="margin-top:8px"><button class="btn" id="langBtn" style="width:100%">বাংলা</button></div>
   <div id="lvBox" hidden style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px"><h3 style="margin:0 0 4px;font-size:15px">📥 Upload live file</h3><p class="small" style="margin:0 0 8px">Live Agent Service file from bKash. Tap the button → Browse → OneDrive (or Downloads) → choose the file. Only the numbers go to the Google Sheet; supervisors see them in Daily Watch → Today (live).</p><button class="btn pri" id="lvPick" style="width:100%">📥 Choose live file</button><input type="file" id="lvFile" accept=".xlsx,.xls,.csv" hidden><p class="small" id="lvMsg" style="margin-top:8px"></p></div>
   <p class="small" id="qInfo"></p>
   <p class="small">Visit notes go straight to the Google Sheet with your location. If there is no internet, the note waits on the phone and is sent automatically when the internet is back.</p>
@@ -262,6 +263,112 @@ const intl = w => { const s = String(w || '').replace(/\D/g, ''); return s.start
 const dirUrl = l => 'https://www.google.com/maps/dir/?api=1&destination=' + l.lat + ',' + l.lng + '&travelmode=driving';
 const toast = (m, ms) => { const t = $('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(() => t.style.display = 'none', ms || 3500); };
 const band = p => p >= 1 ? '100%+' : p >= .9 ? '90–99%' : p >= .8 ? '80–89%' : p >= .7 ? '70–79%' : '<70%';
+
+// ---- Bangla screen text (only what is shown; data, saved answers, Excel and share pictures stay English) ----
+const BN_EXACT = {
+  'Market Visit': 'মার্কেট ভিজিট', 'Market Visit — Login': 'মার্কেট ভিজিট — লগইন', 'Log in': 'লগইন করুন', 'Log out': 'লগ আউট', 'Login name': 'লগইন নাম', 'Password': 'পাসওয়ার্ড',
+  'Type your login name and password': 'আপনার লগইন নাম আর পাসওয়ার্ড দিন', 'Connection': 'সংযোগ', 'Checking…': 'দেখছি…', 'Loading data…': 'ডেটা আসছে…',
+  'Open the link your manager shared (it contains the connection). Or paste the Google Apps Script web app URL:': 'ম্যানেজারের দেওয়া লিংকটা খুলুন (এতে সংযোগ আছে)। অথবা Google Apps Script-এর ওয়েব অ্যাপ URL দিন:',
+  'Home': 'হোম', 'Top 50': 'সেরা 50', 'Top 10': 'সেরা 10', 'Bottom 10': 'নিচের 10', 'All': 'সব', 'My Report': 'আমার রিপোর্ট', 'Daily Watch': 'ডেইলি ওয়াচ', 'Watch Feedback': 'ওয়াচ ফিডব্যাক', 'CI / CO': 'ক্যাশ ইন / আউট',
+  '— Select DSO —': '— DSO বাছুন —', 'All my DSOs': 'আমার সব DSO', 'All DSOs': 'সব DSO', 'All DSOs · view only': 'সব DSO · শুধু দেখা', 'All supervisors': 'সব সুপারভাইজার',
+  'My KPI': 'আমার KPI', 'House KPI': 'হাউস KPI', 'KPI': 'KPI', 'vs last month': 'গত মাসের তুলনায়', 'Transaction': 'লেনদেন', 'PayBill': 'পে বিল', 'Registration': 'রেজিস্ট্রেশন',
+  'Savings count': 'সেভিংস সংখ্যা', 'Savings volume': 'সেভিংস টাকা', 'Savings Count': 'সেভিংস সংখ্যা', 'Savings Volume': 'সেভিংস টাকা',
+  'Agents growing vs last month:': 'গত মাসের চেয়ে বাড়ছে এমন এজেন্ট:', '▲ Growth': '▲ গ্রোথ', '▼ Degrowth': '▼ ডিগ্রোথ', 'agents': 'জন এজেন্ট',
+  'My strike rate': 'আমার স্ট্রাইক রেট', 'House strike rate': 'হাউসের স্ট্রাইক রেট', 'agents at 100%+ MTD': 'জন এজেন্ট MTD 100%+ এ', 'By DSO': 'DSO অনুযায়ী', 'By supervisor': 'সুপারভাইজার অনুযায়ী', 'Rate': 'হার', 'Need': 'লাগবে', '✔ met': '✔ পূরণ',
+  'Need = more agents to reach 100% MTD. Tap it for the agents closest to 100%.': 'লাগবে = 100% MTD-তে আরো কতজন এজেন্ট আনতে হবে। চাপলে 100%-এর সবচেয়ে কাছের এজেন্টদের দেখাবে।',
+  '▼ Fell below 100% since yesterday': '▼ গতকাল থেকে 100%-এর নিচে নেমেছে', 'Fell below 100% since yesterday': 'গতকাল থেকে 100%-এর নিচে নেমেছে', 'same as yday': 'গতকালের সমান',
+  'My visits': 'আমার ভিজিট', 'Not visited 30 days': '30 দিনে ভিজিট হয়নি', 'Not visited 15 days': '15 দিনে ভিজিট হয়নি', 'Not visited 7 days': '7 দিনে ভিজিট হয়নি',
+  'Not visited in 30 days': '30 দিনে ভিজিট হয়নি', 'Not visited in 15 days': '15 দিনে ভিজিট হয়নি', 'Not visited in 7 days': '7 দিনে ভিজিট হয়নি', 'Top 50 visited this month': 'এ মাসে ভিজিট হওয়া সেরা 50', 'Top 50 not visited this month': 'এ মাসে ভিজিট না হওয়া সেরা 50',
+  'Visited today': 'আজ ভিজিট হয়েছে', 'Visited yesterday': 'গতকাল ভিজিট হয়েছে', 'No visit in 30 days': '30 দিনে ভিজিট নেই',
+  'Sort by': 'সাজান', 'MTD transaction': 'MTD লেনদেন', 'MTD % ': 'MTD %',
+  'Account': 'অ্যাকাউন্ট', '☰ Account': '☰ অ্যাকাউন্ট', '⟳ Refresh data': '⟳ ডেটা রিফ্রেশ', 'Logged in as': 'লগইন করা আছে:', '← Back': '← পিছনে',
+  '📥 Upload live file': '📥 লাইভ ফাইল আপলোড', '📥 Choose live file': '📥 লাইভ ফাইল বাছুন',
+  'Visit notes go straight to the Google Sheet with your location. If there is no internet, the note waits on the phone and is sent automatically when the internet is back.': 'ভিজিট নোট আপনার লোকেশনসহ সরাসরি Google Sheet-এ যায়। ইন্টারনেট না থাকলে নোট ফোনে থাকে, ইন্টারনেট এলে নিজে থেকে চলে যায়।',
+  'Data updated till': 'ডেটা আপডেট হয়েছে', '(DTR) · Today:': '(DTR) · আজ:', '(live file)': '(লাইভ ফাইল)', 'MTD:': 'MTD:',
+  '📍 none': '📍 লোকেশন নেই', '📞 Call': '📞 কল', '💬 WhatsApp': '💬 হোয়াটসঅ্যাপ', '📝 Write visit note': '📝 ভিজিট নোট লিখুন', '📍 Path': '📍 পথ দেখান',
+  'Growth vs LMTD': 'গ্রোথ (গত মাসের তুলনায়)', 'MTD%': 'MTD %', 'MTD %': 'MTD %', 'Last-day trx': 'শেষ দিনের লেনদেন', "Today's Target": 'আজকের টার্গেট', 'Needed today': 'আজ লাগবে', '100%+ streak': 'টানা 100%+',
+  'Monthly target': 'মাসিক টার্গেট', 'Last B2B': 'শেষ B2B', 'MTD Cash In / Cash Out': 'MTD ক্যাশ ইন / ক্যাশ আউট', 'Today so far': 'আজ এ পর্যন্ত', 'same day last month': 'গত মাসের একই দিন',
+  'PayBill · Electricity bill · Registration · Savings · A2M': 'পে বিল · বিদ্যুৎ বিল · রেজিস্ট্রেশন · সেভিংস · A2M', 'PayBill (MTD)': 'পে বিল (MTD)', '⚡ Electricity bill (MTD)': '⚡ বিদ্যুৎ বিল (MTD)',
+  'Registration (MTD)': 'রেজিস্ট্রেশন (MTD)', 'Savings (new A/C)': 'সেভিংস (নতুন হিসাব)', 'A2M': 'A2M', 'not doing': 'করে না', 'Not doing yet': 'এখনো করে না', 'does all': 'সব করে',
+  'B2B · Wallet': 'B2B · ওয়ালেট', 'MTD B2B Send': 'MTD B2B পাঠানো', 'MTD B2B Receive': 'MTD B2B নেওয়া', 'Wallet balance': 'ওয়ালেট ব্যালান্স', 'Active days': 'সক্রিয় দিন', 'Shop': 'দোকান',
+  'No shop location in the Merchandiser report': 'মার্চেন্ডাইজার রিপোর্টে দোকানের লোকেশন নেই', 'None yet': 'এখনো নেই', 'No notes today yet': 'আজ এখনো কোনো নোট নেই', 'Sent straight to the Google Sheet': 'সরাসরি Google Sheet-এ যায়',
+  'Yesterday': 'গতকাল', 'Today (live)': 'আজ (লাইভ)', 'Daily Watch feedback': 'ডেইলি ওয়াচ ফিডব্যাক', 'no repeats': 'পুনরাবৃত্তি নেই',
+  'Active, no transaction this month': 'সক্রিয়, এ মাসে লেনদেন নেই', 'B2B yesterday, no transaction yesterday': 'গতকাল B2B, গতকাল লেনদেন নেই', 'Transaction yesterday, no B2B yesterday': 'গতকাল লেনদেন, গতকাল B2B নেই',
+  'Transaction this month, no B2B all month': 'এ মাসে লেনদেন আছে, সারা মাস B2B নেই', 'B2B today, no transaction yet': 'আজ B2B, এখনো লেনদেন নেই', 'Transaction today, no B2B yet': 'আজ লেনদেন, এখনো B2B নেই',
+  'Both B2B and transaction': 'B2B আর লেনদেন দুটোই', 'Nothing today (no B2B, no trx)': 'আজ কিছুই নেই (B2B নেই, লেনদেন নেই)', 'Cash In': 'ক্যাশ ইন', 'Cash Out': 'ক্যাশ আউট', 'B2B in': 'B2B নেওয়া', 'B2B out': 'B2B দেওয়া',
+  '✍ Feedback': '✍ ফিডব্যাক দিন', '✔ Submit feedback': '✔ ফিডব্যাক জমা দিন', '🖼 Send as picture': '🖼 ছবি হিসেবে পাঠান', '✔ Feedback sent': '✔ ফিডব্যাক গেছে', '✖ Write the feedback first': '✖ আগে ফিডব্যাক লিখুন',
+  'No GPS needed. Saved to the Google Sheet with your name, date and time.': 'GPS লাগবে না। আপনার নাম, তারিখ আর সময়সহ Google Sheet-এ জমা হয়।',
+  'Shop closed / not running': 'দোকান বন্ধ / চলে না', 'Agent sick / away': 'এজেন্ট অসুস্থ / বাইরে', 'Using other MFS': 'অন্য MFS চালায়', 'No customers': 'কাস্টমার নেই', 'Enough float already': 'আগেই যথেষ্ট ফ্লোট আছে',
+  'SIM / wallet problem': 'সিম / ওয়ালেট সমস্যা', 'Not getting proper service': 'ঠিকমতো সার্ভিস পায় না', 'Problems paying electricity bills': 'বিদ্যুৎ বিল দিতে সমস্যা', 'No trade letter': 'ট্রেড লেটার নেই',
+  'Not / partly aware of current campaign': 'চলতি ক্যাম্পেইন জানে না / কিছুটা জানে', 'No problem': 'কোনো সমস্যা নেই', 'Other': 'অন্যান্য', 'Something else (type)': 'অন্য কিছু (লিখুন)',
+  'Float kept for tomorrow': 'কালকের জন্য ফ্লোট রেখেছে', 'Took e-money from another agent': 'অন্য এজেন্ট থেকে ই-মানি নিয়েছে', 'B2B by another DSO': 'অন্য DSO B2B দিয়েছে', 'Buys e-money from market': 'বাজার থেকে ই-মানি কেনে',
+  'Visit note': 'ভিজিট নোট', '📍 Your location': '📍 আপনার লোকেশন', 'Getting location…': 'লোকেশন নেওয়া হচ্ছে…', '📍 Getting location…': '📍 লোকেশন নেওয়া হচ্ছে…', '✖ Location blocked': '✖ লোকেশন বন্ধ',
+  'Location is saved with the note and checked against the shop.': 'লোকেশন নোটের সাথে জমা হয় আর দোকানের সাথে মিলিয়ে দেখা হয়।', '✔ Submit note': '✔ নোট জমা দিন',
+  'Allow location for this site: iPhone Settings → Privacy → Location Services → Safari/Chrome →': 'এই সাইটে লোকেশন চালু করুন: iPhone Settings → Privacy → Location Services → Safari/Chrome →', 'While Using': 'While Using',
+  ', then reload. A note cannot be sent without location.': ', তারপর রিলোড করুন। লোকেশন ছাড়া নোট পাঠানো যায় না।',
+  '✖ Answer "Shop open?" first (Yes or No)': '✖ আগে "দোকান খোলা?" এর উত্তর দিন (হ্যাঁ বা না)', '✖ Location is needed to submit. Allow location and try again.': '✖ জমা দিতে লোকেশন লাগবে। লোকেশন চালু করে আবার চেষ্টা করুন।',
+  'Shop open?': 'দোকান খোলা?', 'Remarks (why closed?)': 'মন্তব্য (কেন বন্ধ?)', 'Trade letter available?': 'ট্রেড লেটার আছে?', 'Aware of current campaign?': 'চলতি ক্যাম্পেইন জানে?', 'Peak customer time': 'কাস্টমার বেশি আসে কখন?',
+  'Getting proper service?': 'ঠিকমতো সার্ভিস পাচ্ছে?', 'Service feedback': 'সার্ভিস নিয়ে ফিডব্যাক', 'Registration customers come?': 'রেজিস্ট্রেশনের কাস্টমার আসে?', 'Bill payment customers come?': 'বিল দিতে কাস্টমার আসে?',
+  'Pressure on any parameter?': 'কোনো প্যারামিটারে চাপ আছে?', 'Pressure on which parameter': 'কোন প্যারামিটারে চাপ', 'Takes electricity bills?': 'বিদ্যুৎ বিল নেয়?', 'Electricity bills per month (count)': 'মাসে কয়টা বিদ্যুৎ বিল',
+  'Electricity bill problems': 'বিদ্যুৎ বিলের সমস্যা', 'Bill returned': 'বিল ফেরত এসেছে', 'Bill failed': 'বিল ফেল করেছে', 'Cannot see returned bill': 'ফেরত বিল দেখা যায় না', 'Preferred service time': 'কখন সার্ভিস চায়',
+  'Service needed per day': 'দিনে কতবার সার্ভিস লাগে', 'Nagad monthly transaction (Tk)': 'নগদে মাসিক লেনদেন (টাকা)', 'Rocket monthly transaction (Tk)': 'রকেটে মাসিক লেনদেন (টাকা)', 'Upay monthly transaction (Tk)': 'উপায়ে মাসিক লেনদেন (টাকা)',
+  'Other MFS monthly transaction (Tk)': 'অন্য MFS-এ মাসিক লেনদেন (টাকা)', 'Remarks': 'মন্তব্য', 'Bangla QR available?': 'বাংলা QR আছে?',
+  'Yes': 'হ্যাঁ', 'No': 'না', 'Partly': 'কিছুটা', 'Average': 'মোটামুটি', 'Morning': 'সকাল', 'Noon': 'দুপুর', 'Afternoon': 'বিকাল', 'Evening': 'সন্ধ্যা', 'Night': 'রাত', 'Savings': 'সেভিংস',
+  '✔ Yes': '✔ হ্যাঁ', 'Undo': 'ফিরিয়ে নিন', 'Supervisor': 'সুপারভাইজার', 'Supervisors': 'সুপারভাইজার', 'Suggested': 'প্রস্তাবিত', 'List': 'লিস্ট', 'Feedback': 'ফিডব্যাক', 'Days': 'দিন', 'Growth': 'গ্রোথ', 'Today': 'আজ',
+  'Offline — showing saved data': 'অফলাইন — আগের জমানো ডেটা দেখাচ্ছে', 'Please log in again': 'আবার লগইন করুন', 'No internet — saved on the phone, will send automatically': 'ইন্টারনেট নেই — ফোনে রাখা হলো, নিজে থেকে চলে যাবে',
+  'Saved to your phone — attach it in WhatsApp': 'ফোনে সেভ হয়েছে — হোয়াটসঅ্যাপে জুড়ে দিন', '⏳ waiting for internet': '⏳ ইন্টারনেটের অপেক্ষায়', '⏳ waiting for login': '⏳ লগইনের অপেক্ষায়', 'Sending…': 'পাঠানো হচ্ছে…',
+  'Daily transaction': 'প্রতিদিনের লেনদেন', 'B2B today:': 'আজ B2B:', 'MTD % by day': 'প্রতিদিনের MTD %', 'This month': 'এই মাস', 'Same day last month': 'গত মাসের একই দিন', 'Language': 'ভাষা', 'Max 10 shops per route': 'এক রুটে সর্বোচ্চ 10টা দোকান'
+};
+const BN_PH = { 'Wallet, shop or market name': 'ওয়ালেট, দোকান বা বাজারের নাম', 'Your own login name': 'আপনার লগইন নাম' };
+const BN_MON = { Jan: 'জানুয়ারি', Feb: 'ফেব্রুয়ারি', Mar: 'মার্চ', Apr: 'এপ্রিল', May: 'মে', Jun: 'জুন', Jul: 'জুলাই', Aug: 'আগস্ট', Sep: 'সেপ্টেম্বর', Oct: 'অক্টোবর', Nov: 'নভেম্বর', Dec: 'ডিসেম্বর' };
+// phrases inside longer texts (numbers and names around them stay as they are)
+const BN_RX = [
+  [/^My visit notes, last 30 days/, 'আমার ভিজিট নোট, গত 30 দিন'], [/^Visit notes, last 30 days/, 'ভিজিট নোট, গত 30 দিন'],
+  [/^(?:(?:Registration|Savings|A2M|PayBill|Transaction|B2B)(?:, |$))+$/, m => m.replace(/Registration/g, 'রেজিস্ট্রেশন').replace(/Savings/g, 'সেভিংস').replace(/PayBill/g, 'পে বিল').replace(/Transaction/g, 'লেনদেন')],
+  [/\b(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g, (m, d, mo) => d + ' ' + BN_MON[mo]],
+  [/(\d) Lac\b/g, '$1 লাখ'], [/(\d) Cr\b/g, '$1 কোটি'],
+  [/Needed today for (\d+)%/g, 'আজ $1% এর জন্য লাগবে'], [/\b(\d+):(\d\d)pm\b/g, '$1:$2pm'],
+  [/🔥 (\d+) days (\d+)%\+/g, '🔥 টানা $1 দিন $2%+'], [/ (\d+)\+ days\b/g, ' $1+ দিন'], [/\b(\d+) days ago\b/g, '$1 দিন আগে'], [/\b(\d+) days\b/g, '$1 দিন'], [/\b(\d+) day\b/g, '$1 দিন'],
+  [/^data /, 'ডেটা '], [/ · data /g, ' · ডেটা '], [/ · day (\d+)\/(\d+)/g, ' · দিন $1/$2'], [/ · today = /g, ' · আজ = '], [/^MTD (\d+ \S+) · day /, 'MTD $1 · দিন '],
+  [/\bvs yday\b/g, 'গতকালের তুলনায়'], [/ · yesterday /g, ' · গতকাল '], [/\byesterday\b/g, 'গতকাল'], [/\btoday so far\b/g, 'আজ এ পর্যন্ত'], [/^Today so far \(/, 'আজ এ পর্যন্ত ('],
+  [/^MTD target /, 'MTD টার্গেট '], [/^target /, 'টার্গেট '], [/^of /, 'এর মধ্যে '], [/^LM /, 'গত মাস '], [/^last day (\d+) · LMTD /, 'শেষ দিন $1 · গত মাস '],
+  [/ · LMTD /g, ' · গত মাস '], [/ · balance /g, ' · ব্যালান্স '], [/^Youth /, 'ইয়ুথ '], [/^Cable TV /, 'ক্যাবল টিভি '], [/ onward$/, ' থেকে'], [/^need (\d+) ›/, 'আরো $1 জন লাগবে ›'],
+  [/ agents · MTD% on /, ' জন এজেন্ট · MTD% '], [/^(\d+) agents$/, '$1 জন এজেন্ট'], [/^Top (\d+) · all my DSOs/, 'সেরা $1 · আমার সব DSO'], [/^Bottom (\d+) · all my DSOs/, 'নিচের $1 · আমার সব DSO'],
+  [/^All agents · all my DSOs/, 'সব এজেন্ট · আমার সব DSO'], [/ · all my DSOs/g, ' · আমার সব DSO'], [/^All my DSOs · data /, 'আমার সব DSO · ডেটা '], [/✍ (\d+) feedback/g, '✍ $1 ফিডব্যাক'],
+  [/^Pending (\d+)/, 'বাকি $1'], [/^Done (\d+)/, 'হয়েছে $1'], [/ \(own DSOs only\)/, ' (শুধু নিজের DSO)'], [/ · DSO check-in Y/g, ' · DSO চেক-ইন Y'], [/ · check-in /g, ' · চেক-ইন '],
+  [/^Yesterday \(DTR /, 'গতকাল (DTR '], [/^My Report · today (\d+) visit notes/, 'আমার রিপোর্ট · আজ $1টা ভিজিট নোট'], [/^My visit notes, last 30 days/, 'আমার ভিজিট নোট, গত 30 দিন'], [/^Visit notes, last 30 days/, 'ভিজিট নোট, গত 30 দিন'],
+  [/^Receive /, 'নেওয়া '], [/ · Send /g, ' · পাঠানো '], [/^same day as data/, 'ডেটার দিনই'], [/^B2B today: Yes/, 'আজ B2B: হ্যাঁ'], [/^B2B today: No/, 'আজ B2B: না'], [/\(in ৳/g, '(নেওয়া ৳'], [/ · out ৳/g, ' · দেওয়া ৳'],
+  [/% of MTD$/, '% MTD-র'], [/^sent to phones /, 'ফোনে পাঠানো '], [/🟢 Live data of /, '🟢 লাইভ ডেটা '], [/ · file of /g, ' · ফাইল '], [/ · sent /g, ' · পাঠানো '], [/ agents in the live file · /, ' জন এজেন্ট লাইভ ফাইলে · '], [/ not in it$/, ' জন নেই'],
+  [/^Repeats \(2\+ days\) by DSO:/, 'বারবার (2+ দিন), DSO অনুযায়ী:'], [/^MTD \(/, 'MTD ('], [/^LMTD \(/, 'গত মাস ('], [/^Data: /, 'ডেটা: '], [/^Last visit /, 'শেষ ভিজিট '], [/^none since /, 'নেই, এর পর থেকে '],
+  [/ · same day last month ৳/g, ' · গত মাসের একই দিন ৳'], [/^\s*Same day last month · best /, 'গত মাসের একই দিন · সেরা দিন '], [/ \(more than one day\)/, ' (একাধিক দিনের)'], [/^Now /, 'এখন '], [/ · first 100%\+ on /, ' · প্রথম 100%+ হয় '], [/ · not at 100% yet this month/, ' · এ মাসে এখনো 100% হয়নি'],
+  [/ m accuracy · last Merchandiser visit /, ' মিটার নির্ভুল · শেষ মার্চেন্ডাইজার ভিজিট '], [/^Location /, 'লোকেশন '], [/ m from the shop/, ' মিটার দূরে দোকান থেকে'], [/^Logged in as /, 'লগইন করা আছে: ']
+];
+let LANG = 'en';
+function bnText(t) {
+  const s = t.trim(); if (!s || !/[A-Za-z]/.test(s)) return t;
+  if (BN_EXACT[s] != null) return t.replace(s, BN_EXACT[s]);
+  let o = t; for (const [r, v] of BN_RX) o = o.replace(r, v);
+  if (o.includes(' · ')) o = o.split(' · ').map(p => { const q = p.trim(); return BN_EXACT[q] != null ? p.replace(q, BN_EXACT[q]) : p; }).join(' · ');
+  return o;
+}
+function bnNode(root) {
+  if (LANG !== 'bn' || !root) return;
+  if (root.nodeType === 3) { const p = root.parentElement; if (p && !p.closest('script,style,textarea,[data-raw]')) { const v = bnText(root.nodeValue); if (v !== root.nodeValue) root.nodeValue = v; } return; }
+  if (root.nodeType !== 1 || root.closest && root.closest('script,style')) return;
+  if (root.placeholder && BN_PH[root.placeholder]) root.placeholder = BN_PH[root.placeholder];
+  root.querySelectorAll && root.querySelectorAll('[placeholder]').forEach(e => { if (BN_PH[e.placeholder]) e.placeholder = BN_PH[e.placeholder]; });
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; const L = []; while ((n = w.nextNode())) L.push(n); L.forEach(bnNode);
+}
+const bnObs = new MutationObserver(ms => { if (LANG !== 'bn') return; ms.forEach(m => { if (m.type === 'characterData') bnNode(m.target); else m.addedNodes.forEach(bnNode); }); });
+function setLang(l, save) {
+  if (save) LS.set('lang', l);
+  if (l === LANG) return; const was = LANG; LANG = l; document.documentElement.lang = l === 'bn' ? 'bn' : 'en';
+  if (l === 'bn') { bnNode(document.body); bnObs.observe(document.body, { subtree: true, childList: true, characterData: true }); }
+  else if (was === 'bn') location.reload();
+  const b = document.getElementById('langBtn'); if (b) b.textContent = l === 'bn' ? 'English' : 'বাংলা';
+}
+// supervisors start in Bangla, admin and manager in English; anyone can switch in ☰ Account
+function langInit() { const s = LS.get('lang'); setLang(s || (ME && ME.role === 'dss' ? 'bn' : 'en'), false); }
 
 let META = null, AG = {}, NOTES = {}, mode = 'home', sel = {}, cur = null, form = {}, ME = null, GPS = null, gpsWatch = null;
 const ALLV = () => ME && (ME.role === 'admin' || ME.role === 'manager'), VIEWONLY = () => ME && ME.role === 'manager';
@@ -595,6 +702,7 @@ function renderBand() {
   updRoute();
 }
 async function render() {
+  langInit();
   const ra = $('dso').value, q = $('q').value.trim().toLowerCase(), L = $('list'), N = $('note');
   $('route').hidden = true;
   LVM = on('lastVisit') ? lastVisitMap() : {};
@@ -639,7 +747,7 @@ function lbTile(a) {
   const main = ap ? 'between ' + fd(ap[0]) + '–' + fd(ap[1]) : b.d ? fd(b.d) : 'None since ' + fd(b.since);
   const age = ap ? 'DTR for those days not loaded yet' : b.d ? (k <= 0 ? 'same day as data (' + fd(META.date) + ')' : k + (k === 1 ? ' day' : ' days') + ' before ' + fd(META.date)) : '';
   const cls = !b.d && !ap ? 'p-bad' : ap ? '' : k > 15 ? 'p-bad' : k > 7 ? 'p-warn' : 'p-good';
-  const sub = [b.r ? 'Receive ' + fd(b.r[0]) + ' ৳ ' + bdt(b.r[1]) : '', b.s ? 'Send ' + fd(b.s[0]) + ' ৳ ' + bdt(b.s[1]) : ''].filter(Boolean).join(' · ');
+  const sub = [b.r ? 'Lifting ' + fd(b.r[0]) + ' ৳ ' + bdt(b.r[1]) : '', b.s ? 'Refund ' + fd(b.s[0]) + ' ৳ ' + bdt(b.s[1]) : ''].filter(Boolean).join(' · ');
   return K('Last B2B', '<span class="pill ' + cls + '">' + main + '</span>', age + (sub ? '<br>' + sub : ''));
 }
 /* when the numbers on this page are from: MTD from the DTR, today from the live file */
@@ -652,7 +760,37 @@ function ciCoTile(a) { const mi = a.mi || 0, mo = a.mo || 0, tot = mi + mo, pi =
 function todayTile(a) { const v = LIVE && LIVE.m ? LIVE.m[a.w] : null;
   if (!LIVE) return K('Today so far', '–', 'today\'s live data not sent yet');
   if (!v) return K('Today so far (' + fd(LIVE.date) + ')', '–', 'not in the live file' + (LIVE.time ? ' of ' + esc(LIVE.time) : ''));
-  return K('Today so far (' + (LIVE.time ? esc(LIVE.time) : fd(LIVE.date)) + ')', '৳ ' + n0(v.ci + v.co), 'CI ৳ ' + n0(v.ci) + ' · CO ৳ ' + n0(v.co) + '<br>B2B today: ' + (v.li + v.re > 0 ? '<b>Yes</b> (in ৳ ' + n0(v.li) + ' · out ৳ ' + n0(v.re) + ')' : '<b style="color:var(--bad)">No</b>') + ' · check-in ' + (v.ck ? 'Y' : 'N')); }
+  return K('Today so far (' + (LIVE.time ? esc(LIVE.time) : fd(LIVE.date)) + ')', '৳ ' + n0(v.ci + v.co), 'CI ৳ ' + n0(v.ci) + ' · CO ৳ ' + n0(v.co) + '<br>B2B today: ' + (v.li + v.re > 0 ? '<b>Yes</b> (Lifting ৳ ' + n0(v.li) + ' · Refund ৳ ' + n0(v.re) + ')' : '<b style="color:var(--bad)">No</b>') + ' · check-in ' + (v.ck ? 'Y' : 'N')); }
+// two small charts on the agent page: daily transaction (this month vs same day last month) and MTD % by day
+function agCharts(a) {
+  const ds = META.dts || [], dd = a.dd || [], tr = a.tr || [];
+  if (ds.length < 2 || !dd.length) return '';
+  const W = 340, H = 150, L = 34, B = 128, T = 14, n = ds.length, bw = Math.max(3, Math.min(18, (W - L - 6) / n - 3)), x = i => L + 3 + i * ((W - L - 6) / n);
+  const vals = dd.map(v => v ? v[0] : null), lm = dd.map(v => v ? v[1] : null), mx = Math.max(1, ...vals.filter(v => v != null), ...lm.filter(v => v != null));
+  const y = v => B - (v / mx) * (B - T), lab = i => +ds[i].slice(8), step = n > 20 ? 5 : n > 10 ? 3 : 1;
+  let g = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Daily transaction" style="display:block">';
+  g += '<line x1="' + L + '" y1="' + B + '" x2="' + W + '" y2="' + B + '" stroke="var(--line)"/><text x="2" y="' + (T + 4) + '" font-size="10" fill="var(--mut)">৳' + bdt(mx) + '</text><text x="2" y="' + B + '" font-size="10" fill="var(--mut)">0</text>';
+  vals.forEach((v, i) => { const cx = x(i) + bw / 2; if (v != null) g += '<rect data-gi="' + i + '" x="' + x(i).toFixed(1) + '" y="' + y(v).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, B - y(v)).toFixed(1) + '" rx="2" fill="var(--acc)"' + (dd[i] && dd[i][2] ? ' opacity=".45"' : '') + '/>';
+    if (i % step === 0 || i === n - 1) g += '<text x="' + cx.toFixed(1) + '" y="' + (B + 14) + '" font-size="10" text-anchor="middle" fill="var(--mut)">' + lab(i) + '</text>'; });
+  const pts = lm.map((v, i) => v == null ? null : (x(i) + bw / 2).toFixed(1) + ',' + y(v).toFixed(1)).filter(Boolean);
+  if (pts.length > 1) g += '<polyline points="' + pts.join(' ') + '" fill="none" stroke="var(--mut)" stroke-width="2" stroke-dasharray="4 3"/>';
+  g += '<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="transparent" data-gall="1"/></svg>';
+  const best = vals.reduce((b, v, i) => v != null && (b < 0 || v > vals[b]) ? i : b, -1), li = vals.length - 1;
+  const info = i => fd(ds[i]) + ': ৳ ' + bdt(vals[i]) + (lm[i] != null ? ' · same day last month ৳ ' + bdt(lm[i]) : '') + (dd[i] && dd[i][2] ? ' (more than one day)' : '');
+  let h = '<h3 class="sec">Daily transaction</h3><div class="k" style="display:block"><div id="gInfo" class="small" style="margin:0 0 4px">' + (vals[li] != null ? info(li) : '') + '</div>' + g +
+    '<div class="small" style="margin-top:4px"><b style="color:var(--acc);font-weight:400">■</b> This month &nbsp; <b style="color:var(--mut);font-weight:400">- - -</b> Same day last month' + (best >= 0 ? ' · best ' + fd(ds[best]) + ' ৳ ' + bdt(vals[best]) : '') + '</div></div>';
+  if (tr.length === n && tr.some(v => v != null)) {
+    const pm = Math.max(1.2, ...tr.filter(v => v != null)), py = v => B - (v / pm) * (B - T), pp = tr.map((v, i) => v == null ? null : [x(i) + bw / 2, py(v), v]).filter(Boolean);
+    let s2 = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="MTD % by day" style="display:block"><line x1="' + L + '" y1="' + py(1).toFixed(1) + '" x2="' + W + '" y2="' + py(1).toFixed(1) + '" stroke="var(--good)" stroke-dasharray="3 3"/><text x="2" y="' + (py(1) + 4).toFixed(1) + '" font-size="10" fill="var(--good)">100%</text><line x1="' + L + '" y1="' + B + '" x2="' + W + '" y2="' + B + '" stroke="var(--line)"/>';
+    s2 += '<polyline points="' + pp.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ') + '" fill="none" stroke="var(--acc)" stroke-width="2"/>';
+    pp.forEach((p, k) => { s2 += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="3.5" fill="' + (p[2] >= 1 ? 'var(--good)' : 'var(--acc)') + '"/>'; });
+    tr.forEach((v, i) => { if (i % step === 0 || i === n - 1) s2 += '<text x="' + (x(i) + bw / 2).toFixed(1) + '" y="' + (B + 14) + '" font-size="10" text-anchor="middle" fill="var(--mut)">' + lab(i) + '</text>'; });
+    s2 += '</svg>';
+    const first = tr.findIndex(v => v != null && v >= 1);
+    h += '<h3 class="sec">MTD % by day</h3><div class="k" style="display:block">' + s2 + '<div class="small" style="margin-top:4px">' + (tr[n - 1] != null ? 'Now ' + pct(tr[n - 1]) : '') + (first >= 0 ? ' · first 100%+ on ' + fd(ds[first]) : ' · not at 100% yet this month') + '</div></div>';
+  }
+  agCharts.info = info; return h;
+}
 function profile(w) {
   const a = Object.values(AG).flat().find(x => x.w === w); if (!a) return; cur = a;
   $('pTitle').textContent = a.s;
@@ -667,13 +805,15 @@ function profile(w) {
     ciCoTile(a) + todayTile(a) + K('Growth vs LMTD', a.g == null ? '–' : gTxt(a.g), a.l != null ? (a.m - a.l >= 0 ? '+' : '−') + '৳ ' + bdt(Math.abs(a.m - a.l)) : '') + K('MTD%', pill(a.p), band(a.p) + (a.y != null ? ' · yesterday ' + pct(a.y) : '')) +
     K('Last-day trx', '৳ ' + bdt((a.ci || 0) + (a.co || 0)), 'CI ৳ ' + bdt(a.ci) + ' (' + n0(a.cic) + ') · CO ৳ ' + bdt(a.co) + ' (' + n0(a.coc) + ')') +
     K("Today's Target", '৳ ' + n0(a.tt), META.liveDate ? 'today so far ৳ ' + n0(a.td) : '') + K('Needed today', '90%: ৳ ' + n0(a.n90), '100%: ৳ ' + n0(a.n100)) + K('100%+ streak', (a.st || 0) + ' days', a.ss ? fd(a.ss) + ' onward' : '') + K('Monthly target', '৳ ' + bdt(a.t), '') + lbTile(a) + '</div>' +
+    agCharts(a) +
     '<h3 class="sec">PayBill · Electricity bill · Registration · Savings · A2M</h3><div class="grid">' + K('PayBill (MTD)', n0(a.pb), 'last day ' + n0(a.pbl) + ' · LMTD ' + n0(a.pbL)) + K('⚡ Electricity bill (MTD)', n0(a.el), bl) +
     K('Registration (MTD)', n0(a.rg), 'Youth ' + n0(a.yo)) + K('Savings (new A/C)', n0(a.sv), '৳ ' + n0(a.svv)) + K('A2M', a.a2 ? '৳ ' + bdt(a.a2) : 'not doing', esc(a.a2b || '')) + K('Not doing yet', a.ms && a.ms.length ? esc(a.ms.join(', ')) : 'does all', '') + '</div>' +
-    '<h3 class="sec">B2B · Wallet</h3><div class="grid">' + K('MTD B2B Send', '৳ ' + bdt(a.bs), '') + K('MTD B2B Receive', '৳ ' + bdt(a.br), '') + K('Wallet balance', '৳ ' + bdt(a.bal), '') + K('Active days', n0(a.ad2) + ' / ' + META.passed, '') + '</div>' +
+    '<h3 class="sec">B2B · Wallet</h3><div class="grid">' + K('MTD B2B Lifting', '৳ ' + bdt(a.br), '') + K('MTD B2B Refund', '৳ ' + bdt(a.bs), '') + K('Wallet balance', '৳ ' + bdt(a.bal), '') + K('Active days', n0(a.ad2) + ' / ' + META.passed, '') + '</div>' +
     '<h3 class="sec">Shop</h3><p class="small">' + (a.loc ? 'Location ' + a.loc.acc + ' m accuracy · last Merchandiser visit ' + fd(a.loc.ld) + ' — ' + esc(a.loc.ls || '') : 'No shop location in the Merchandiser report') + '</p>' +
     ((VIEWONLY() && !TEAM) ? '' : '<h3 class="sec">' + (TEAM ? 'Visit notes, last 30 days' : 'My visit notes, last 30 days') + ' (' + notes.length + ')</h3>' + (notes.length ? notes.map(n => '<div class="k"><span>' + esc(fd(n.date)) + ' ' + esc(n.time) + (TEAM && n.by ? ' · ' + esc(n.by) : '') + ' · ' + esc(n.verdict || '') + (n.dist != null ? ' (' + n.dist + ' m)' : '') + '</span><em>' + NOTE_Q.filter(q => n[q.k] != null && n[q.k] !== '' && !(Array.isArray(n[q.k]) && !n[q.k].length)).map(q => esc(q.h) + ' <b>' + esc(Array.isArray(n[q.k]) ? n[q.k].join(', ') : n[q.k]) + '</b>').join(' · ') + '</em></div>').join('') : '<p class="small">None yet</p>'));
   if ($('prof').hidden) navPush('prof'); $('prof').hidden = false; $('prof').scrollTop = 0;
   if ($('newNote')) $('newNote').onclick = () => openForm(a);
+  $('pBody').querySelectorAll('[data-gi]').forEach(r => { r.style.cursor = 'pointer'; r.onclick = () => { $('gInfo').textContent = agCharts.info(+r.dataset.gi); }; });
 }
 
 /* ---------- GPS ---------- */
@@ -1088,7 +1228,8 @@ document.addEventListener('change', e => { const s = e.target.closest('[data-sel
 $('dso').onchange = () => { LS.set('dso', $('dso').value); sel = {}; render(); };
 $('dss').onchange = () => { LS.set('dss', $('dss').value); $('dso').value = ''; LS.set('dso', ''); fillDso(); sel = {}; render(); };
 $('q').oninput = () => render();
-$('menuBtn').onclick = () => { $('lvBox').hidden = true; $('acct').innerHTML = ME ? 'Logged in as <b>' + esc(ME.user) + '</b>' + (ME.role === 'admin' ? ' (all DSOs)' : ME.role === 'manager' ? ' (manager · all DSOs, view only)' : ' · ' + esc(ME.dss) + ' (own DSOs only)') + '<br>Data: ' + (META ? fd(META.date) : '–') : ''; const q = LS.get('queue') || []; $('qInfo').textContent = q.length ? '⏳ ' + q.length + ' note(s) waiting for internet' : ''; $('menu').hidden = false; };
+$('langBtn').onclick = () => { setLang(LANG === 'bn' ? 'en' : 'bn', true); $('langBtn').textContent = LANG === 'bn' ? 'English' : 'বাংলা'; };
+$('menuBtn').onclick = () => { if ($('langBtn')) $('langBtn').textContent = LANG === 'bn' ? 'English' : 'বাংলা'; $('lvBox').hidden = true; $('acct').innerHTML = ME ? 'Logged in as <b>' + esc(ME.user) + '</b>' + (ME.role === 'admin' ? ' (all DSOs)' : ME.role === 'manager' ? ' (manager · all DSOs, view only)' : ' · ' + esc(ME.dss) + ' (own DSOs only)') + '<br>Data: ' + (META ? fd(META.date) : '–') : ''; const q = LS.get('queue') || []; $('qInfo').textContent = q.length ? '⏳ ' + q.length + ' note(s) waiting for internet' : ''; $('menu').hidden = false; };
 $('reload').onclick = () => { $('menu').hidden = true; loadData(); };
 ME = LS.get('me');
 if (ME && ME.role === 'dso') { ME = null; LS.set('me', null); }
